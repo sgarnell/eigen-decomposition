@@ -1,0 +1,1378 @@
+#!/usr/bin/env python3
+"""Phase 5 simulator v4 — full labelled+assumed network, monoamine -> b.
+
+Built 2026-12-07, from the design Saul settled the same evening (see
+the v4 addendum in phase5-first-step-decision-sheet.md). v3 (see
+make_phase5_sim_v3.py) swept gain x drive over the 12-neuron labelled
+subgraph and found, in the partial band where the coherence readout
+can discriminate, that S does not beat the shuffled control
+(mean Spearman 0.12 real vs 0.15 shuffled over 9 partial points).
+Saul's judgement: until the transmitter table covers the network,
+the simulation is not comparable to the full 127-pair analysis, so
+v4 widens the network and adds the monoamine mechanism. Three
+changes from v3, everything else inherited:
+
+  * DATA-DRIVEN NETWORK WITH A DECLARED DEFAULT. The simulated
+    network is every neuron of the 62-neuron hDelta dataset that has
+    a transmitter label, PLUS Saul's adopted default rule: any
+    still-unlabelled neuron whose name starts with "FB" and whose
+    name does not contain "DAN" is assigned glutamate and flagged
+    ASSUMED (the great majority of FB neurons are glutamatergic;
+    DAN-named neurons are dopaminergic by identity and are the
+    carve-out). Explicit labels always win. hDeltaA/B unknowns stay
+    excluded — there is no majority claim for them. With today's
+    table: 12 labelled + 24 assumed = 36 simulated neurons, 26
+    excluded, 58 of the 127 reciprocal pairs testable. Every output
+    header carries this accounting, with the assumed names listed.
+
+  * MONOAMINE -> b MODULATION (the point of v4). Saul's convention,
+    of the same standing as glutamate-inhibitory / ACh-excitatory:
+    dopamine, serotonin and octopamine neurons send NO fast current;
+    instead they modulate their postsynaptic partners' recovery
+    sensitivity b (the Gs -> cAMP -> HCN standard direction: tone
+    raises b). Each neuron j carries a tone variable m_j: a leaky
+    integral of the summed spike train of j's monoaminergic
+    presynaptic partners (partners = neurons with a nonzero W edge
+    into j; the tone is NOT weighted by |w|), time constant
+    TAU_M = 250 ms, implemented as: each step m_j decays by
+    exp(-dt / TAU_M), and each monoaminergic input spike that step
+    adds TONE_Q = 1 / (20 Hz x TAU_M) = 0.2, so a steady 20 Hz
+    total input rate gives m_j = 1 (m_j = r / 20 Hz for steady rate
+    r). Neuron j integrates with b_j = 0.2 + DELTA_B * m_j, applied
+    at every step. DELTA_B is a sweep axis {0, 0.03, 0.06}; at
+    DELTA_B = 0 the monoamine neurons are inert downstream — the
+    built-in control. The falsifiable content: with W held fixed,
+    changing tone must move a target's f0 and damping together.
+
+  * PERTURBATION = STIMULATE THE MONOAMINE NEURONS, ONE BY ONE
+    (Saul's redesign, replacing the FB5U fast pulse as the headline
+    perturbation — the locked network absorbed that pulse, and the
+    biological input route into the FB runs through FB4Y anyway).
+    An episode: 500 ms transient, 1000 ms baseline window, 1000 ms
+    of extra drive (+10 current units) to ONE monoamine neuron,
+    1000 ms recovery. Readout per episode: for each postsynaptic
+    target of the perturbed neuron (self-loops excluded — the
+    perturbed neuron's own shift is dominated by the applied drive,
+    not by modulation), the f0 (dominant spectral peak of v) and the
+    damping proxy (below) in the baseline window vs the stimulation
+    window; the shifts (stim minus baseline) are reported per
+    target, with the mean shift over NON-target neurons alongside.
+    Episodes run on the v3 partial-band grid points crossed with
+    DELTA_B in {0, 0.03, 0.06}.
+
+DAMPING PROXY — PRECISE DEFINITION. The damping time of a voltage
+window is the first lag tau at which the normalised autocorrelation
+of the mean-centred trace falls below 1/e (~0.368), linearly
+interpolated between samples; if it never falls below 1/e inside
+the window, the window length is returned (right-censored); a
+zero-variance window gives NaN. It is a decorrelation-time proxy
+for damping, not a fitted decay constant.
+
+MAIN SWEEP — UNCHANGED FROM v3, at DELTA_B = 0 (so the
+fast-coupling-only S comparison stays clean and comparable to v3):
+gain {10,20,30,60,100} x drive {2,4,6,10,16}, real + shuffled at
+every point, same regime classification (silent: mean steady rate
+< 1 Hz; locked: mean peak pair coherence >= 0.98; else partial),
+headline = mean Spearman(S_post, coherence) over partial points,
+real vs shuffled, per-pair standout fractions over partial points
+(fallback to non-silent points, labelled, if there are none).
+
+INPUT (tonic): INPUT_NEURONS below; None = every simulated neuron
+whose name starts with "hDelta" (today: the six hDeltaH — the
+PFR -> hDelta assumption, as v2/v3). PERTURB_NEURONS: None = every
+simulated monoamine-class neuron (today: FB4Y(EB/NO1), FB5H).
+
+Fast coupling, neurons, protocol per sweep run: as v3 — signed
+coupling sign(transmitter of source) x |w| x gain (ACh +1, Glu -1,
+GABA -1), RS Izhikevich parameters (0.02/0.2/-65/8) for every
+neuron, dt 0.5 ms two-half-step, exponential synapses tau_syn
+5 ms, 3000 ms runs, 500 ms transient discarded, steady window
+500-2000 ms, FB5U pulse (+15, 10 ms) at 2000 ms. S and P never
+enter the dynamics; W enters only as |w| (fast) and as the
+edge-presence pattern for the tone.
+
+Outputs (into output/ beside this script):
+  * phase5-sim-v4-sweep.csv — one row per sweep grid point.
+  * phase5-sim-v4-pairs.csv — per simulated reciprocal pair.
+  * phase5-sim-v4-perturbations.csv — one row per episode x target,
+    plus a NON-TARGET summary row per episode.
+  * phase5-sim-v4-regime-map.png — gain x drive regime map.
+  * phase5-sim-v4-dashboard.html — standalone dashboard.
+
+Usage:  python3 make_phase5_sim_v4.py            (full run)
+        python3 make_phase5_sim_v4.py --single   (one sweep point at
+        DEFAULT_GAIN / DEFAULT_DRIVE, dashboard only, no episodes)
+
+Paths: data files via EIGEN_RUN_DIR if set, else the repo-compare
+copy on this VM; transmitters.json is looked for beside this script
+first, then in the repo src/clustering/ copy, then in
+~/workspace/your_files/. Outputs go to output/ beside this script.
+No /home/hatch paths are written into any output.
+"""
+
+import csv
+import json
+import math
+import os
+import sys
+
+import numpy as np
+
+# --------------------------------------------------------------------- paths
+HERE = os.path.dirname(os.path.abspath(__file__))
+_RUN_DIR = os.environ.get(
+    "EIGEN_RUN_DIR",
+    os.path.expanduser(
+        "~/workspace/repo-compare/shaul-eigen-decomp/data/processed/"
+        "hDelta_ABH_FB_15pre_001_merged_data_v1"))
+PARSED_GRAPH = os.path.join(_RUN_DIR, "parsed_graph.json")
+RESONATOR_PAIRS = os.path.expanduser(
+    "~/workspace/user/files/resonator-pairs.87ef7c02.post.json")
+_TX_CANDIDATES = [
+    (os.path.join(HERE, "transmitters.json"), "beside the script"),
+    (os.path.expanduser(
+        "~/workspace/repo-compare/shaul-eigen-decomp/src/clustering/"
+        "transmitters.json"), "the repo src/clustering/ copy"),
+    (os.path.expanduser("~/workspace/your_files/transmitters.json"),
+     "the workspace your_files copy"),
+]
+TRANSMITTERS, TX_SOURCE = next(
+    ((p, s) for p, s in _TX_CANDIDATES if os.path.exists(p)),
+    (_TX_CANDIDATES[-1][0], _TX_CANDIDATES[-1][1]))
+OUTDIR = os.path.join(HERE, "output")
+
+# --------------------------------------------------------------------- selections
+# INPUT — the tonic drive population (on for the whole run). None =
+# every simulated neuron whose name starts with "hDelta" (Saul's
+# PFR -> hDelta assumption). Edit to a list of names to override.
+INPUT_NEURONS = None
+# PERTURB — the monoamine neurons stimulated one by one in the
+# perturbation episodes. None = every simulated monoamine-class
+# neuron. Edit to a list of names to override.
+PERTURB_NEURONS = None
+# Saul's adopted default: an unlabelled neuron whose name starts
+# with "FB" and does not contain "DAN" is assumed glutamatergic
+# (flagged ASSUMED everywhere it is used). Explicit labels win.
+ASSUME_FB_GLUTAMATE = True
+
+# --------------------------------------------------------------------- frozen knobs
+ALPHA = 1.0          # Phase 02 unification, as published
+EPS = 0.1            # Phase 02 unification, as published
+TAU_SYN = 5.0        # ms, synaptic-current decay
+DT = 0.5             # ms integration step (half-step v update, as v2/v3)
+RS = dict(a=0.02, b=0.2, c=-65.0, d=8.0)   # regular spiking, every neuron
+B0 = RS["b"]         # baseline recovery sensitivity; b_j = B0 + DELTA_B * m_j
+SIGN = {"acetylcholine": +1.0, "glutamate": -1.0, "gaba": -1.0}
+MONO = {"dopamine", "serotonin", "octopamine"}   # no fast sign: they modulate b
+
+# Monoamine tone (see module header for the normalisation).
+TAU_M = 250.0                       # ms, tone time constant
+TONE_Q = 1.0 / (20.0 * TAU_M / 1000.0)   # per-spike increment = 0.2
+DELTA_BS = [0.0, 0.03, 0.06]        # sweep axis for the episodes
+
+GAINS = [10.0, 20.0, 30.0, 60.0, 100.0]    # sweep axis: coupling gain
+DRIVES = [2.0, 4.0, 6.0, 10.0, 16.0]       # sweep axis: input drive
+DEFAULT_GAIN = 30.0    # for --single runs (the v2 operating point)
+DEFAULT_DRIVE = 6.0    # for --single runs (the v2 operating point)
+
+T_TOTAL = 3000.0     # ms, sweep runs
+T_TRANSIENT = 500.0  # ms discarded
+STEADY = (500.0, 2000.0)   # ms, spectra/coherence window
+PULSE_T = 2000.0     # ms
+PULSE_MS = 10.0      # ms
+PULSE_I = 15.0       # extra current units, on top of the steady state
+PULSE_TARGET = "FB5U"
+PERT_WINDOW = (2000.0, 2300.0)  # ms, post-pulse spike-count window
+BAND = (2.0, 80.0)   # Hz, spectral/coherence band
+SANITY_T = 2000.0    # ms for the drive-0 sanity run
+
+# Perturbation episodes: transient, baseline, stimulation, recovery.
+EP_T = 3500.0
+EP_BASE = (500.0, 1500.0)    # ms, baseline window
+EP_STIM = (1500.0, 2500.0)   # ms, stimulation window
+EP_EXTRA_I = 10.0            # extra current units to the perturbed neuron
+# The v3 partial-band grid points (gain, drive).
+EP_GRID = [(10.0, 6.0), (10.0, 10.0), (10.0, 16.0),
+           (20.0, 4.0), (20.0, 6.0), (20.0, 10.0), (20.0, 16.0),
+           (30.0, 4.0), (30.0, 10.0)]
+
+LOCKED_COH = 0.98    # regime threshold: mean pair coherence >= -> locked
+SILENT_HZ = 1.0      # regime threshold: mean rate < -> silent
+
+
+# --------------------------------------------------------------------- data
+def load_w():
+    """Rebuild W from parsed pairs; verify against the resonator-pairs file.
+
+    Same code as v1/v2/v3; the max error is returned for reporting.
+    """
+    pg = json.load(open(PARSED_GRAPH))
+    neurons = [n["neuron_id"] for n in pg["neurons"]]
+    idx = {n: i for i, n in enumerate(neurons)}
+    n = len(neurons)
+    W = np.zeros((n, n))  # W[to, from]
+    for p in pg["pairs"]:
+        pre, post = p["pre_z"], p["post_z"]
+        s = (abs(pre) + abs(post)) / 2.0
+        w = s * math.tanh(ALPHA * math.log(post / (pre + EPS)))
+        W[idx[p["target"]], idx[p["source"]]] = w
+    rp = json.load(open(RESONATOR_PAIRS))
+    max_err = 0.0
+    for pr in rp["pairs"]:
+        max_err = max(max_err,
+                      abs(W[idx[pr["b"]], idx[pr["a"]]] - pr["w_ab"]),
+                      abs(W[idx[pr["a"]], idx[pr["b"]]] - pr["w_ba"]))
+    return neurons, idx, W, rp, max_err
+
+
+def build_network(neurons, idx, W):
+    """The v4 simulated network: labelled + assumed-glutamate FB neurons.
+
+    Returns (names, classes, provenance, excluded, sub_w, C, mono_in):
+      names      simulated neurons, in dataset order;
+      classes    name -> transmitter (effective, after the default rule);
+      provenance name -> "labelled" | "assumed";
+      excluded   dataset neurons not simulated;
+      sub_w      W restricted to the simulated neurons [to, from];
+      C          fast coupling sign(tx of source) * |w| (monoamine -> 0);
+      mono_in    binary [to, from]: 1 where `from` is monoamine-class
+                 and sub_w[to, from] != 0 (drives the tone, unweighted).
+    """
+    tx = json.load(open(TRANSMITTERS))
+    classes, provenance = {}, {}
+    for n in neurons:
+        if n in tx:
+            classes[n] = tx[n]
+            provenance[n] = "labelled"
+        elif ASSUME_FB_GLUTAMATE and n.startswith("FB") and "DAN" not in n:
+            classes[n] = "glutamate"
+            provenance[n] = "assumed"
+    names = [n for n in neurons if n in classes]
+    excluded = [n for n in neurons if n not in classes]
+    li = [idx[n] for n in names]
+    sub_w = W[np.ix_(li, li)]
+    C = np.zeros_like(sub_w)
+    mono_in = np.zeros_like(sub_w)
+    for j, name in enumerate(names):
+        sgn = SIGN.get(classes[name], 0.0)
+        C[:, j] = sgn * np.abs(sub_w[:, j])
+        if classes[name] in MONO:
+            mono_in[:, j] = (sub_w[:, j] != 0.0).astype(float)
+    return names, classes, provenance, excluded, sub_w, C, mono_in
+
+
+def shuffled_coupling(C, seed=7):
+    """v1/v2/v3's control: same coupling values, wiring randomised."""
+    rng = np.random.default_rng(seed)
+    mask = ~np.eye(C.shape[0], dtype=bool)
+    out = np.zeros_like(C)
+    out[mask] = rng.permutation(C[mask])
+    return out
+
+
+# --------------------------------------------------------------------- simulator
+def run_network(C, gain, drive, driven_idx, delta_b=0.0, mono_in=None,
+                pulse_idx=None, extra_idx=None, extra_window=None,
+                extra_I=0.0, T=T_TOTAL, want_tone=False):
+    """One Izhikevich run of the v4 network.
+
+    drive: constant current applied to driven_idx for the whole run.
+    pulse: at PULSE_T, PULSE_I extra current for PULSE_MS on pulse_idx
+    (the v3 sweep protocol). extra: extra_I extra current on extra_idx
+    during extra_window (the v4 perturbation episodes). delta_b and
+    mono_in implement the monoamine -> b modulation: neuron j
+    integrates with b_j = B0 + delta_b * m_j, m_j the leaky tone
+    integral described in the module header (tracked whenever mono_in
+    is given, whatever delta_b is, so the DELTA_B = 0 control can
+    report the tone it ignored).
+    Returns (spike times per neuron [ms], v trace [n, steps],
+    m trace [n, steps] or None).
+    """
+    n = C.shape[0]
+    steps = int(T / DT)
+    v = np.full(n, -65.0)
+    u = np.full(n, B0 * -65.0)
+    i_syn = np.zeros(n)
+    decay = math.exp(-DT / TAU_SYN)
+    m = np.zeros(n)
+    m_decay = math.exp(-DT / TAU_M)
+    m_trace = np.zeros((n, steps)) if want_tone else None
+    spikes = [[] for _ in range(n)]
+    v_trace = np.zeros((n, steps))
+    pulse_steps = (int(PULSE_T / DT), int((PULSE_T + PULSE_MS) / DT))
+    extra_steps = None
+    if extra_idx is not None and extra_window is not None:
+        extra_steps = (int(extra_window[0] / DT), int(extra_window[1] / DT))
+    for t in range(steps):
+        i_ext = np.zeros(n)
+        if driven_idx:
+            i_ext[driven_idx] = drive
+        if pulse_idx is not None and pulse_steps[0] <= t < pulse_steps[1]:
+            i_ext[pulse_idx] += PULSE_I
+        if extra_steps is not None and extra_steps[0] <= t < extra_steps[1]:
+            i_ext[extra_idx] += extra_I
+        b_vec = B0 + delta_b * m
+        i_tot = i_ext + gain * i_syn
+        # two half-steps for v (Izhikevich's reference scheme at dt 0.5-1)
+        for _ in range(2):
+            v = v + 0.5 * DT * (0.04 * v * v + 5.0 * v + 140.0 - u + i_tot)
+        u = u + DT * RS["a"] * (b_vec * v - u)
+        fired = v >= 30.0
+        if np.any(fired):
+            for j in np.where(fired)[0]:
+                spikes[j].append(t * DT)
+            i_syn = i_syn + C[:, fired].sum(axis=1)
+            v[fired] = RS["c"]
+            u[fired] = u[fired] + RS["d"]
+            if mono_in is not None:
+                m = m + mono_in[:, fired].sum(axis=1) * TONE_Q
+        if mono_in is not None:
+            m = m * m_decay
+        i_syn = i_syn * decay
+        v_trace[:, t] = v
+        if want_tone:
+            m_trace[:, t] = m
+    return [np.array(s) for s in spikes], v_trace, m_trace
+
+
+def window_rate(spike_times, t0, t1):
+    """Mean firing rate (Hz) of one neuron's spikes inside [t0, t1)."""
+    n = int(np.sum((spike_times >= t0) & (spike_times < t1)))
+    return n / ((t1 - t0) / 1000.0)
+
+
+# --------------------------------------------------------------------- readouts
+def rankdata(x):
+    x = np.asarray(x, dtype=float)
+    order = np.argsort(x, kind="stable")
+    ranks = np.empty(len(x))
+    sx = x[order]
+    i = 0
+    while i < len(x):
+        j = i
+        while j + 1 < len(x) and sx[j + 1] == sx[i]:
+            j += 1
+        ranks[order[i:j + 1]] = 0.5 * (i + j) + 1.0
+        i = j + 1
+    return ranks
+
+
+def nanmean_safe(x):
+    """Mean of the finite values of x; NaN if there are none."""
+    x = np.asarray(x, dtype=float)
+    x = x[np.isfinite(x)]
+    return float(np.mean(x)) if len(x) else float("nan")
+
+
+def sfmt(x, nd=2):
+    """Signed fmt: '+1.23' / '-1.23', '—' for NaN."""
+    if x is None or (isinstance(x, float) and math.isnan(x)):
+        return "—"
+    return f"{x:+.{nd}f}"
+
+
+def spearman(x, y):
+    x = np.asarray(x, dtype=float)
+    y = np.asarray(y, dtype=float)
+    m = np.isfinite(x) & np.isfinite(y)
+    x, y = x[m], y[m]
+    if len(x) < 3 or np.std(x) == 0 or np.std(y) == 0:
+        return float("nan")
+    return float(np.corrcoef(rankdata(x), rankdata(y))[0, 1])
+
+
+def dominant_peak(v_window, dt=DT):
+    """Dominant FFT peak of a voltage window inside BAND. Returns (f0, power)."""
+    x = v_window - np.mean(v_window)
+    X = np.fft.rfft(x)
+    freqs = np.fft.rfftfreq(len(x), d=dt / 1000.0)
+    power = np.abs(X) ** 2
+    band = (freqs >= BAND[0]) & (freqs <= BAND[1])
+    if not np.any(band) or float(np.max(power[band])) <= 0.0:
+        return float("nan"), 0.0
+    k = np.argmax(np.where(band, power, -np.inf))
+    return float(freqs[k]), float(power[k])
+
+
+def autocorr_decay(x, dt=DT):
+    """Damping proxy: autocorrelation decay time (ms) of a voltage window.
+
+    Definition (also in the module header): mean-centre the window,
+    compute its autocorrelation by FFT, normalise by the zero-lag
+    value; the decay time is the first lag at which the normalised
+    autocorrelation falls below 1/e, linearly interpolated between
+    samples. If it never falls below 1/e inside the window, return
+    the window length (right-censored). Zero-variance window -> NaN.
+    """
+    x = np.asarray(x, dtype=float)
+    x = x - np.mean(x)
+    n = len(x)
+    if n == 0 or float(np.dot(x, x)) <= 0.0:
+        return float("nan")
+    nfft = 1 << int(np.ceil(np.log2(2 * n)))
+    X = np.fft.rfft(x, nfft)
+    acf = np.fft.irfft(X * np.conj(X), nfft)[:n]
+    acf = acf / acf[0]
+    below = np.where(acf < 1.0 / math.e)[0]
+    if len(below) == 0:
+        return float(n * dt)
+    k = int(below[0])
+    if k == 0:
+        return 0.0
+    y0, y1 = float(acf[k - 1]), float(acf[k])
+    frac = (y0 - 1.0 / math.e) / (y0 - y1) if y1 != y0 else 0.0
+    return float((k - 1 + frac) * dt)
+
+
+def welch_coherence(x, y, dt=DT, nperseg=512):
+    """Magnitude-squared coherence (manual Welch). Returns (freqs, coh)."""
+    fs = 1000.0 / dt
+    win = np.hanning(nperseg)
+    step = nperseg // 2
+    Pxx = Pyy = Pxy = None
+    cnt = 0
+    for s in range(0, len(x) - nperseg + 1, step):
+        xs = (x[s:s + nperseg] - np.mean(x[s:s + nperseg])) * win
+        ys = (y[s:s + nperseg] - np.mean(y[s:s + nperseg])) * win
+        X = np.fft.rfft(xs)
+        Y = np.fft.rfft(ys)
+        if Pxx is None:
+            Pxx = np.abs(X) ** 2
+            Pyy = np.abs(Y) ** 2
+            Pxy = X * np.conj(Y)
+        else:
+            Pxx += np.abs(X) ** 2
+            Pyy += np.abs(Y) ** 2
+            Pxy += X * np.conj(Y)
+        cnt += 1
+    freqs = np.fft.rfftfreq(nperseg, d=1.0 / fs)
+    denom = Pxx * Pyy
+    coh = np.where(denom > 0, np.abs(Pxy) ** 2 / np.maximum(denom, 1e-300), 0.0)
+    return freqs, coh
+
+
+def pair_coherence(v_trace, i, j, s0, s1):
+    """Peak coherence in BAND between two neurons' steady-window traces."""
+    freqs, coh = welch_coherence(v_trace[i, s0:s1], v_trace[j, s0:s1])
+    band = (freqs >= BAND[0]) & (freqs <= BAND[1])
+    k = np.argmax(np.where(band, coh, -np.inf))
+    return float(coh[k]), float(freqs[k])
+
+
+def envelope_decay(v_trace_row):
+    """1/e decay time of the post-pulse voltage-response envelope (as v3)."""
+    base0, base1 = int(1900.0 / DT), int(2000.0 / DT)
+    baseline = float(np.mean(v_trace_row[base0:base1]))
+    p0, p1 = int(PERT_WINDOW[0] / DT), int(PERT_WINDOW[1] / DT)
+    resp = np.abs(v_trace_row[p0:p1] - baseline)
+    k = int(10.0 / DT)
+    env = np.convolve(resp, np.ones(k) / k, mode="same")
+    head = int(150.0 / DT)
+    pk = int(np.argmax(env[:head]))
+    peak = float(env[pk])
+    if peak < 1.0:
+        return None, peak
+    below = np.where(env[pk:] < peak / math.e)[0]
+    if len(below) == 0:
+        return None, peak
+    return float(below[0] * DT), peak
+
+
+def analyse_run(C, gain, drive, driven_idx, pulse_idx, pair_ij, li,
+                want_trace=False):
+    """One sweep run at DELTA_B = 0 (v3 readouts, v4 network).
+
+    Returns a dict: rates, f0s, net_f0, mean_rate, coh (per pair),
+    coh_freq (per pair), pert (FB5U pulse readouts). With want_trace,
+    also spikes and v_trace.
+    """
+    spikes, v_trace, _ = run_network(C, gain, drive, driven_idx,
+                                     delta_b=0.0, pulse_idx=pulse_idx)
+    s0, s1 = int(STEADY[0] / DT), int(STEADY[1] / DT)
+    rates = np.array([window_rate(s, *STEADY) for s in spikes])
+    f0s = []
+    for i in range(C.shape[0]):
+        f0, _ = dominant_peak(v_trace[i, s0:s1])
+        f0s.append(f0)
+    finite_f0 = [f for f in f0s if not math.isnan(f)]
+    net_f0 = float(np.median(finite_f0)) if finite_f0 else float("nan")
+    coh, coh_freq = [], []
+    for (i, j) in pair_ij:
+        c, cf = pair_coherence(v_trace, i, j, s0, s1)
+        coh.append(c)
+        coh_freq.append(cf)
+    if float(np.sum(rates)) == 0.0:
+        # No spikes in the steady window: no rhythm to rank (as v3, the
+        # traces are DC settling; coherence/f0 are undefined, not 1.0).
+        coh = [float("nan")] * len(pair_ij)
+        coh_freq = [float("nan")] * len(pair_ij)
+        f0s = [float("nan")] * C.shape[0]
+        net_f0 = float("nan")
+    dur = (PERT_WINDOW[1] - PERT_WINDOW[0]) / 1000.0
+    excess = []
+    for i in range(C.shape[0]):
+        cnt = int(np.sum((spikes[i] >= PERT_WINDOW[0]) &
+                         (spikes[i] < PERT_WINDOW[1])))
+        excess.append(cnt - rates[i] * dur)
+    dec = {}
+    for target in (PULSE_TARGET, "hDeltaH7"):
+        if target in li:
+            dec[target] = envelope_decay(v_trace[li[target]])
+    out = dict(rates=rates, f0s=f0s, net_f0=net_f0,
+               mean_rate=float(np.mean(rates)),
+               coh=np.array(coh), coh_freq=np.array(coh_freq),
+               pert=dict(max_abs_excess=float(np.max(np.abs(excess))),
+                         fb5u_excess=float(excess[li[PULSE_TARGET]]),
+                         decay=dec))
+    if want_trace:
+        out["spikes"] = spikes
+        out["v_trace"] = v_trace
+    return out
+
+
+def run_episode(C, mono_in, gain, drive, driven_idx, pert_idx,
+                delta_b, want_trace=False):
+    """One perturbation episode: stimulate monoamine neuron pert_idx.
+
+    Protocol: EP_T total; baseline window EP_BASE, extra drive
+    EP_EXTRA_I on pert_idx during EP_STIM, then recovery. Returns
+    per-neuron f0 and damping in both windows, the mean tone trace
+    level, and (with want_trace) spikes / v / m traces.
+    """
+    spikes, v_trace, m_trace = run_network(
+        C, gain, drive, driven_idx, delta_b=delta_b, mono_in=mono_in,
+        extra_idx=pert_idx, extra_window=EP_STIM, extra_I=EP_EXTRA_I,
+        T=EP_T, want_tone=True)
+    b0, b1 = int(EP_BASE[0] / DT), int(EP_BASE[1] / DT)
+    s0, s1 = int(EP_STIM[0] / DT), int(EP_STIM[1] / DT)
+    n = C.shape[0]
+    f0_base, f0_stim, damp_base, damp_stim = [], [], [], []
+    for i in range(n):
+        f0_base.append(dominant_peak(v_trace[i, b0:b1])[0])
+        f0_stim.append(dominant_peak(v_trace[i, s0:s1])[0])
+        damp_base.append(autocorr_decay(v_trace[i, b0:b1]))
+        damp_stim.append(autocorr_decay(v_trace[i, s0:s1]))
+    out = dict(f0_base=np.array(f0_base), f0_stim=np.array(f0_stim),
+               damp_base=np.array(damp_base), damp_stim=np.array(damp_stim),
+               tone_stim=float(np.mean(m_trace[:, s0:s1])),
+               tone_neuron_stim=np.mean(m_trace[:, s0:s1], axis=1),
+               pert_rate=window_rate(spikes[pert_idx], *EP_STIM),
+               pert_rate_base=window_rate(spikes[pert_idx], *EP_BASE))
+    if want_trace:
+        out["spikes"] = spikes
+        out["v_trace"] = v_trace
+        out["m_trace"] = m_trace
+    return out
+
+
+def classify_regime(mean_rate, mean_coh):
+    """Regime of a grid point, from its REAL-W run (see module header)."""
+    if mean_rate < SILENT_HZ:
+        return "silent"
+    if mean_coh >= LOCKED_COH:
+        return "locked"
+    return "partial"
+
+
+# --------------------------------------------------------------------- regime map
+BG = "#1E1E1E"; INK = "#D4D4D4"; MUT = "#9A9A9A"; GRID = "#3A3A3A"
+BLUE = "#569CD6"; TEAL = "#4EC9B0"; PUR = "#C586C0"; YEL = "#DCDCAA"
+REGIME_COLORS = {"silent": "#404040", "partial": "#4EC9B0",
+                 "locked": "#C586C0"}
+REGIME_TEXT = {"silent": "#9A9A9A", "partial": "#10241F", "locked": "#2A1530"}
+
+
+def fmt(x, nd=2):
+    if x is None or (isinstance(x, float) and math.isnan(x)):
+        return "—"
+    return f"{x:.{nd}f}"
+
+
+def make_regime_map(grid, path, input_names, n_sim, n_pairs):
+    """grid: dict (gain, drive) -> sweep-row dict. Dark-style heatmap."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import Patch
+    from matplotlib.colors import ListedColormap
+    gains = sorted({g for (g, d) in grid})
+    drives = sorted({d for (g, d) in grid})
+    codes = {"silent": 0, "partial": 1, "locked": 2}
+    cmap = ListedColormap([REGIME_COLORS["silent"], REGIME_COLORS["partial"],
+                           REGIME_COLORS["locked"]])
+    M = np.zeros((len(gains), len(drives)))
+    for gi, g in enumerate(gains):
+        for di, d in enumerate(drives):
+            M[gi, di] = codes[grid[(g, d)]["regime"]]
+    fig, ax = plt.subplots(figsize=(10.5, 6.6), dpi=150)
+    fig.patch.set_facecolor(BG)
+    ax.set_facecolor(BG)
+    ax.imshow(M, cmap=cmap, vmin=0, vmax=2, aspect="auto")
+    for gi, g in enumerate(gains):
+        for di, d in enumerate(drives):
+            r = grid[(g, d)]
+            ax.text(di, gi, f"{r['regime']}\nρ = {fmt(r['rho_S_real'])}",
+                    ha="center", va="center", fontsize=10.5,
+                    color=REGIME_TEXT[r["regime"]], fontweight="bold")
+    ax.set_xticks(range(len(drives)))
+    ax.set_xticklabels([f"{d:g}" for d in drives], color=INK)
+    ax.set_yticks(range(len(gains)))
+    ax.set_yticklabels([f"{g:g}" for g in gains], color=INK)
+    ax.set_xlabel("input drive (current units, to the INPUT selection)",
+                  color=INK)
+    ax.set_ylabel("coupling gain γ (× |w|)", color=INK)
+    ax.set_title("Phase 5 sim v4 — regime map (Δb = 0)\n"
+                 f"input selection: {', '.join(input_names)} (tonic drive)\n"
+                 f"network: {n_sim} of 62 neurons simulated, "
+                 f"{n_pairs} reciprocal pairs\n"
+                 "cell text: regime + Spearman(S_post, coherence), real W",
+                 color=INK, fontsize=12.5, fontweight="bold")
+    ax.tick_params(colors=MUT)
+    for s in ax.spines.values():
+        s.set_color(GRID)
+    ax.legend(handles=[Patch(facecolor=REGIME_COLORS[k], label=k)
+                       for k in ("silent", "partial", "locked")],
+              loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=3,
+              facecolor=BG, edgecolor=GRID, labelcolor=INK, fontsize=10)
+    fig.tight_layout()
+    fig.savefig(path, facecolor=BG)
+    plt.close(fig)
+
+
+# --------------------------------------------------------------------- dashboard
+PALETTE = ["#569CD6", "#4EC9B0", "#DCDCAA", "#C586C0", "#E8A33D", "#9CDCFE",
+           "#F44747", "#B5CEA8", "#D7BA7D", "#808080", "#CE9178", "#4FC1FF"]
+CLASS_LABEL = {"acetylcholine": "acetylcholine (ACh, +)",
+               "glutamate": "glutamate (Glu, −)",
+               "gaba": "GABA (−)",
+               "dopamine": "dopamine (monoamine → b modulation; no fast coupling)",
+               "serotonin": "serotonin (monoamine → b modulation; no fast coupling)",
+               "octopamine": "octopamine (monoamine → b modulation; no fast coupling)"}
+
+DASH_TEMPLATE = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Phase 5 sim v4 — sweep + monoamine perturbation dashboard</title>
+<style>
+ body{background:#111214;color:#D4D4D4;font-family:system-ui,sans-serif;
+      margin:18px;max-width:1240px}
+ h1{font-size:20px;margin:0 0 4px} h2{font-size:15px;margin:18px 0 6px;color:#9CDCFE}
+ .sub{color:#9A9A9A;font-size:13px;margin:0 0 10px;line-height:1.5}
+ .panel{background:#1E1E1E;border:1px solid #3A3A3A;border-radius:6px;
+        padding:10px 12px;margin-bottom:12px}
+ .cols{display:flex;gap:14px;flex-wrap:wrap}
+ .side{flex:0 0 300px} .main{flex:1 1 640px;min-width:320px}
+ table{border-collapse:collapse;font-size:12.5px}
+ th,td{border-bottom:1px solid #3A3A3A;padding:3px 8px;text-align:right}
+ th{color:#9CDCFE} td:first-child,th:first-child{text-align:left}
+ .grp{margin-bottom:10px} .grp b{color:#DCDCAA;font-size:13px}
+ label{display:block;font-size:12.5px;padding:1px 0;cursor:pointer}
+ button{background:#2D2D30;color:#D4D4D4;border:1px solid #3A3A3A;
+        border-radius:4px;padding:2px 9px;margin:2px 2px 2px 0;cursor:pointer;
+        font-size:12px}
+ button:hover{background:#3A3A3D}
+ .chip{border-color:#C586C0;color:#E3B8E8}
+ select{background:#2D2D30;color:#D4D4D4;border:1px solid #3A3A3A;
+        border-radius:4px;padding:3px 6px;font-size:12.5px}
+ canvas{display:block;width:100%}
+ .note{color:#9A9A9A;font-size:12px;line-height:1.5}
+ td.regime{font-weight:bold}
+</style></head><body>
+<h1>Phase 5 simulator v4 — full labelled+assumed network, monoamine → b modulation</h1>
+<p class="sub">%%HEADER%%</p>
+<div class="panel"><h2 style="margin-top:2px">Parameters, network accounting &amp; definitions</h2>
+<p class="note">%%PARAMS%%</p></div>
+<div class="panel"><h2 style="margin-top:2px">Regime map — Spearman(S_post, coherence) per grid point (real W, Δb = 0)</h2>
+%%REGIME_TABLE%%
+<p class="note">Rows: coupling gain γ. Columns: input drive. Cell colour =
+regime of the real-W run at that point (see definitions above).</p></div>
+<div class="panel"><h2 style="margin-top:2px">Perturbation episodes — stimulating the monoamine neurons one by one</h2>
+<p class="note">%%PERT_NOTE%%</p>
+%%PERT_TABLE%%</div>
+<div class="cols">
+ <div class="panel side"><h2 style="margin-top:2px">Neurons on the chart</h2>
+ %%CONTROLS%%
+ <p class="note">Quick-select — top-5 S pairs:</p><div>%%CHIPS%%</div>
+ </div>
+ <div class="panel main">
+  <p class="note" style="margin-top:2px">Representative run:
+  <select id="runsel" onchange="setRun(this.value)">%%RUN_OPTIONS%%</select></p>
+  <p class="note" id="runinfo">%%RUN_INFO%%</p>
+  <canvas id="chart" height="380"></canvas>
+  <canvas id="raster" height="190"></canvas>
+  <p class="note">Voltage traces (top) and spike raster (bottom) of the
+  selected representative run, shared time axis. Dashed purple lines mark
+  the run's event window (the FB5U pulse at 2000 ms on sweep runs; the
+  monoamine stimulation window, 1500–2500 ms, on the episode run).
+  Traces downsampled to 1 point / 2 ms. Switching runs applies that
+  run's default neuron selection.</p>
+ </div>
+</div>
+<div class="panel"><h2 style="margin-top:2px">Reciprocal pairs — combined statistics</h2>
+<p class="note">%%PAIR_BASIS%%</p>
+%%PAIR_TABLE%%</div>
+<script>
+const DATA = %%DATA%%;
+const cv = document.getElementById('chart'), cx = cv.getContext('2d');
+const rv = document.getElementById('raster'), rx = rv.getContext('2d');
+const CH = {chart:380, raster:190};
+function fitCanvas(c){ const r=c.getBoundingClientRect();
+  const H = CH[c.id];
+  c.style.height = H+'px';
+  c.width=Math.round(r.width*2); c.height=H*2;
+  c.getContext('2d').setTransform(2,0,0,2,0,0);
+  return {w:r.width, h:H}; }
+let cur = 0;
+function setRun(k){ cur = +k;
+  document.getElementById('runinfo').textContent = DATA.runs[cur].info;
+  setSel(DATA.runs[cur].sel, false);
+  draw(); }
+function selected(){ const s=[];
+  document.querySelectorAll('input[data-n]').forEach(b=>{ if(b.checked) s.push(+b.dataset.n); });
+  return s; }
+function draw(){
+  const RUN = DATA.runs[cur];
+  const sel = selected();
+  let g = fitCanvas(cv); const W=g.w, H=g.h;
+  const L=46, R=8, T=8, B=22, pw=W-L-R, ph=H-T-B;
+  const t2x = t => L + pw*t/RUN.tmax;
+  const v2y = v => T + ph*(40-v)/140;
+  cx.clearRect(0,0,W,H);
+  cx.strokeStyle='#3A3A3A'; cx.fillStyle='#9A9A9A'; cx.font='11px system-ui';
+  for(let v=-80; v<=40; v+=40){ cx.beginPath(); cx.moveTo(L,v2y(v)); cx.lineTo(W-R,v2y(v)); cx.stroke();
+    cx.fillText(v+'', 8, v2y(v)+4); }
+  for(let t=0; t<=RUN.tmax; t+=500){ cx.fillText(t+'', t2x(t)-8, H-6); }
+  cx.strokeStyle='#C586C0'; cx.setLineDash([5,4]); cx.beginPath();
+  RUN.marks.forEach(mt=>{ cx.moveTo(t2x(mt), T); cx.lineTo(t2x(mt), T+ph); });
+  cx.stroke(); cx.setLineDash([]);
+  sel.forEach(i=>{ const tr=RUN.traces[i];
+    cx.strokeStyle=DATA.neurons[i].color; cx.lineWidth=1.1; cx.beginPath();
+    for(let k=0;k<tr.length;k++){ const x=t2x(k*RUN.step), y=v2y(tr[k]);
+      if(k===0) cx.moveTo(x,y); else cx.lineTo(x,y); }
+    cx.stroke(); });
+  cx.lineWidth=1;
+  let r = fitCanvas(rv); const RW=r.w, RH=r.h;
+  const rowH = (RH-26)/DATA.neurons.length;
+  rx.clearRect(0,0,RW,RH);
+  rx.fillStyle='#9A9A9A'; rx.font='11px system-ui';
+  for(let t=0; t<=RUN.tmax; t+=500) rx.fillText(t+'', L + (RW-L-R)*t/RUN.tmax - 8, RH-6);
+  rx.strokeStyle='#C586C0'; rx.setLineDash([5,4]); rx.beginPath();
+  RUN.marks.forEach(mt=>{ const px = L + (RW-L-R)*mt/RUN.tmax;
+    rx.moveTo(px, 4); rx.lineTo(px, RH-22); });
+  rx.stroke(); rx.setLineDash([]);
+  sel.forEach(i=>{ const y = 6 + i*rowH;
+    rx.strokeStyle=DATA.neurons[i].color; rx.beginPath();
+    RUN.spikes[i].forEach(t=>{ const x=L+(RW-L-R)*t/RUN.tmax;
+      rx.moveTo(x, y); rx.lineTo(x, y+rowH-3); });
+    rx.stroke();
+    rx.fillStyle=DATA.neurons[i].color;
+    rx.fillText(DATA.neurons[i].name, 2, y+rowH-4); });
+}
+document.querySelectorAll('input[data-n]').forEach(b=> b.addEventListener('change', draw));
+function setSel(list, redraw){ document.querySelectorAll('input[data-n]').forEach(b=>{
+  b.checked = list.includes(+b.dataset.n); }); if(redraw !== false) draw(); }
+function setClass(cls, on){ document.querySelectorAll('input[data-n]').forEach(b=>{
+  if(DATA.neurons[+b.dataset.n].cls===cls) b.checked=on; }); draw(); }
+window.addEventListener('resize', draw);
+setSel(DATA.runs[0].sel, false);
+draw();
+</script>
+</body></html>
+"""
+
+
+def build_dashboard(path, names, classes, provenance, params_text, headline,
+                    pair_basis, pair_rows, grid, rep_runs, top5_pairs,
+                    pert_note, pert_summary):
+    groups = {}
+    for i, name in enumerate(names):
+        groups.setdefault(classes[name], []).append(i)
+    controls = []
+    for cls, members in groups.items():
+        controls.append(f'<div class="grp"><b>{CLASS_LABEL.get(cls, cls)}</b> '
+                        f'<button onclick="setClass(\'{cls}\',true)">all</button>'
+                        f'<button onclick="setClass(\'{cls}\',false)">none</button>')
+        for i in members:
+            mark = " *assumed" if provenance[names[i]] == "assumed" else ""
+            controls.append(
+                f'<label><input type="checkbox" data-n="{i}" checked> '
+                f'<span style="color:{PALETTE[i % len(PALETTE)]}">■</span> '
+                f'{names[i]}{mark}</label>')
+        controls.append('</div>')
+    chips = []
+    li = {n: i for i, n in enumerate(names)}
+    for r in top5_pairs:
+        a, b = li[r["a"]], li[r["b"]]
+        chips.append(f'<button class="chip" onclick="setSel([{a},{b}])">'
+                     f'S#{r["S_rank"]} {r["pair"]}</button>')
+    chips.append('<button onclick="setSel(DATA.neurons.map((_,i)=>i))">all neurons</button>')
+    chips.append('<button onclick="setSel([])">none</button>')
+
+    # Regime map as an HTML table: gain rows (high at top), drive columns.
+    g_rows = sorted({g for (g, d) in grid}, reverse=True)
+    d_cols = sorted({d for (g, d) in grid})
+    rt = ['<table><tr><th>gain \\ drive</th>' +
+          "".join(f"<th>{d:g}</th>" for d in d_cols) + "</tr>"]
+    for g in g_rows:
+        rt.append(f"<tr><th>{g:g}</th>")
+        for d in d_cols:
+            r = grid[(g, d)]
+            rt.append(f'<td class="regime" style="background:{REGIME_COLORS[r["regime"]]};'
+                      f'color:{REGIME_TEXT[r["regime"]]}">{r["regime"]}<br>'
+                      f'ρ = {fmt(r["rho_S_real"])}</td>')
+        rt.append("</tr>")
+    rt.append("</table>")
+
+    # Perturbation summary table.
+    pt = ['<table><tr><th>perturbed neuron</th><th>Δb</th>'
+          '<th>mean target Δf0 (Hz)</th><th>mean target |Δf0| (Hz)</th>'
+          '<th>mean target Δdamping (ms)</th><th>mean target |Δdamping| (ms)</th>'
+          '<th>mean non-target Δf0 (Hz)</th>'
+          '<th>mean non-target Δdamping (ms)</th>'
+          '<th>mean tone in targets (stim window)</th></tr>']
+    for r in pert_summary:
+        pt.append(f'<tr><td>{r["perturbed"]}</td><td>{r["delta_b"]:g}</td>'
+                  f'<td>{fmt(r["t_f0"], 2)}</td><td>{fmt(r["t_f0_abs"], 2)}</td>'
+                  f'<td>{fmt(r["t_damp"], 1)}</td><td>{fmt(r["t_damp_abs"], 1)}</td>'
+                  f'<td>{fmt(r["nt_f0"], 2)}</td><td>{fmt(r["nt_damp"], 1)}</td>'
+                  f'<td>{fmt(r["tone"], 2)}</td></tr>')
+    pt.append('</table>')
+
+    qtab = ['<table><tr><th>pair</th><th>S_post</th><th>S rank (of 127)</th>'
+            '<th>G</th><th>E_post</th><th>standout fraction</th>'
+            '<th>mean coherence rank</th><th>mean coherence</th></tr>']
+    for r in pair_rows:
+        qtab.append(f'<tr><td>{r["pair"]}</td><td>{r["S_post"]:.3f}</td>'
+                    f'<td>{r["S_rank"]}</td><td>{r["G"]:.3f}</td>'
+                    f'<td>{r["E_post"]:.3f}</td>'
+                    f'<td>{fmt(r["standout_fraction"], 2)}</td>'
+                    f'<td>{fmt(r["mean_coh_rank"], 1)}</td>'
+                    f'<td>{fmt(r["mean_coherence"], 3)}</td></tr>')
+    qtab.append('</table>')
+
+    run_options = []
+    runs_data = []
+    for k, rep in enumerate(rep_runs):
+        run_options.append(f'<option value="{k}">{rep["label"]}</option>')
+        down = rep["v_trace"][:, ::4]  # 0.5 ms steps -> 1 point per 2 ms
+        runs_data.append({
+            "label": rep["label"], "info": rep["info"],
+            "tmax": rep["tmax"], "step": 2.0, "marks": rep["marks"],
+            "sel": rep["sel"],
+            "traces": [[round(float(x), 1) for x in down[i]]
+                       for i in range(len(names))],
+            "spikes": [[round(float(t), 1) for t in s]
+                       for s in rep["spikes"]],
+        })
+    data = {
+        "neurons": [{"name": n, "cls": classes[n],
+                     "color": PALETTE[i % len(PALETTE)]}
+                    for i, n in enumerate(names)],
+        "runs": runs_data,
+    }
+    html = (DASH_TEMPLATE
+            .replace("%%HEADER%%", headline)
+            .replace("%%PARAMS%%", params_text)
+            .replace("%%REGIME_TABLE%%", "\n".join(rt))
+            .replace("%%PERT_NOTE%%", pert_note)
+            .replace("%%PERT_TABLE%%", "\n".join(pt))
+            .replace("%%CONTROLS%%", "\n".join(controls))
+            .replace("%%CHIPS%%", "\n".join(chips))
+            .replace("%%RUN_OPTIONS%%", "\n".join(run_options))
+            .replace("%%RUN_INFO%%", rep_runs[0]["info"] if rep_runs else "")
+            .replace("%%PAIR_BASIS%%", pair_basis)
+            .replace("%%PAIR_TABLE%%", "\n".join(qtab))
+            .replace("%%DATA%%", json.dumps(data)))
+    with open(path, "w") as f:
+        f.write(html)
+    return len(html.encode("utf-8"))
+
+
+# --------------------------------------------------------------------- main
+def main():
+    single = "--single" in sys.argv
+    gains = [DEFAULT_GAIN] if single else GAINS
+    drives = [DEFAULT_DRIVE] if single else DRIVES
+    os.makedirs(OUTDIR, exist_ok=True)
+    neurons, idx, W, rp, max_err = load_w()
+    print(f"W rebuilt from parsed_graph.json: {len(neurons)} neurons, "
+          f"max |w| error vs resonator file = {max_err:.3e}")
+    assert max_err < 1e-12, f"W rebuild disagrees with resonator file: {max_err}"
+
+    names, classes, provenance, excluded, sub_w, C, mono_in = \
+        build_network(neurons, idx, W)
+    li = {n: i for i, n in enumerate(names)}
+    labelled = [n for n in names if provenance[n] == "labelled"]
+    assumed = [n for n in names if provenance[n] == "assumed"]
+    print(f"transmitter table: {TX_SOURCE}")
+    print(f"network accounting: {len(names)} simulated of {len(neurons)} "
+          f"dataset neurons — {len(labelled)} labelled, {len(assumed)} "
+          f"assumed (FB, non-DAN -> glutamate), {len(excluded)} excluded")
+    print(f"  labelled: {labelled}")
+    print(f"  assumed:  {assumed}")
+    print(f"  excluded: {excluded}")
+    print(f"simulated network: {len(names)} neurons, "
+          f"{int(np.count_nonzero(sub_w))} directed edges")
+
+    if INPUT_NEURONS is None:
+        input_names = [n for n in names if n.startswith("hDelta")]
+    else:
+        input_names = [n for n in INPUT_NEURONS if n in li]
+        absent = [n for n in INPUT_NEURONS if n not in li]
+        if absent:
+            print(f"WARNING: INPUT_NEURONS not simulated (no label and no "
+                  f"applicable default): {absent}")
+    driven = [li[n] for n in input_names]
+    print(f"input selection (tonic drive): {input_names}")
+
+    if PERTURB_NEURONS is None:
+        perturb_names = [n for n in names if classes[n] in MONO]
+    else:
+        perturb_names = [n for n in PERTURB_NEURONS if n in li]
+    print(f"perturbation selection (monoamine, one by one): {perturb_names}")
+    targets_of = {}
+    for pn in perturb_names:
+        pj = li[pn]
+        targets_of[pn] = [j for j in range(len(names))
+                          if sub_w[j, pj] != 0.0 and j != pj]
+        print(f"  {pn} ({classes[pn]}): {len(targets_of[pn])} simulated "
+              f"targets: {[names[j] for j in targets_of[pn]]}")
+
+    pulse_idx = li[PULSE_TARGET]
+
+    # Sanity: drive 0 -> silence (no input, no spikes, at DELTA_B = 0).
+    spikes0, _, _ = run_network(C, DEFAULT_GAIN, 0.0, driven, T=SANITY_T)
+    n0 = [int(np.sum((s >= T_TRANSIENT) & (s < SANITY_T))) for s in spikes0]
+    print(f"sanity (drive 0): spikes per neuron after transient: total "
+          f"{sum(n0)} (expect 0)")
+
+    # Reciprocal pairs inside the simulated network.
+    sim_set = set(names)
+    pair_recs = [pr for pr in rp["pairs"]
+                 if pr["a"] in sim_set and pr["b"] in sim_set]
+    pair_recs.sort(key=lambda p: p["S_post_rank"])
+    pair_ij = [(li[pr["a"]], li[pr["b"]]) for pr in pair_recs]
+    S_vals = [pr["S_post"] for pr in pair_recs]
+    G_vals = [pr["G"] for pr in pair_recs]
+    print(f"reciprocal pairs simulated: {len(pair_recs)} of "
+          f"{len(rp['pairs'])}")
+
+    C_shuf = shuffled_coupling(C, seed=7)
+
+    # ------------------------------------------------------------- main sweep
+    import time
+    t_start = time.time()
+    grid = {}
+    for gain in gains:
+        for drive in drives:
+            real = analyse_run(C, gain, drive, driven, pulse_idx,
+                               pair_ij, li)
+            shuf = analyse_run(C_shuf, gain, drive, driven, pulse_idx,
+                               pair_ij, li)
+            if np.any(np.isfinite(real["coh"])):
+                mean_coh = float(np.nanmean(real["coh"]))
+                spread = float(np.nanpercentile(real["coh"], 75) -
+                               np.nanpercentile(real["coh"], 25))
+            else:
+                mean_coh = spread = float("nan")
+            regime = classify_regime(real["mean_rate"], mean_coh)
+            row = dict(gain=gain, drive=drive, regime=regime,
+                       mean_rate=real["mean_rate"], net_f0=real["net_f0"],
+                       mean_coh=mean_coh, spread=spread,
+                       rho_S_real=spearman(S_vals, real["coh"]),
+                       rho_S_shuf=spearman(S_vals, shuf["coh"]),
+                       rho_G_real=spearman(G_vals, real["coh"]),
+                       coh=real["coh"], coh_shuf=shuf["coh"],
+                       rates=real["rates"], pert=real["pert"])
+            grid[(gain, drive)] = row
+            print(f"  gain {gain:6.1f} drive {drive:5.1f}: {regime:7s} "
+                  f"mean rate {real['mean_rate']:6.1f} Hz, "
+                  f"f0 {fmt(real['net_f0'], 1)} Hz, mean coh "
+                  f"{fmt(mean_coh, 3)}, spread {fmt(spread, 3)}, "
+                  f"rho(S) real {fmt(row['rho_S_real'])} / shuf "
+                  f"{fmt(row['rho_S_shuf'])}")
+    print(f"main sweep (DELTA_B = 0): {len(grid)} points in "
+          f"{time.time() - t_start:.0f} s")
+
+    # ------------------------------------------------------- combined stats
+    partial_keys = [k for k, r in grid.items() if r["regime"] == "partial"]
+    nonsilent_keys = [k for k, r in grid.items() if r["regime"] != "silent"]
+    if partial_keys:
+        basis_keys = partial_keys
+        basis_label = f"the {len(partial_keys)} partial (discriminating) grid points"
+        mean_rho_real = float(np.mean([grid[k]["rho_S_real"]
+                                       for k in partial_keys]))
+        mean_rho_shuf = float(np.mean([grid[k]["rho_S_shuf"]
+                                       for k in partial_keys]))
+        headline_sweep = (
+            f"Main sweep (Δb = 0): across {len(partial_keys)} partial "
+            f"(discriminating) grid points, mean Spearman(S_post, "
+            f"coherence) = {mean_rho_real:.2f} on the real W vs "
+            f"{mean_rho_shuf:.2f} on the shuffled control, over "
+            f"{len(pair_recs)} reciprocal pairs.")
+    else:
+        basis_keys = nonsilent_keys
+        basis_label = (f"FALLBACK: no partial points in this grid — per-pair "
+                       f"statistics computed over the "
+                       f"{len(nonsilent_keys)} non-silent points")
+        headline_sweep = (
+            "Main sweep (Δb = 0): NO partial (discriminating) grid points "
+            "— every non-silent point is locked, so no honest combined "
+            "Spearman is reported; per-pair statistics use the labelled "
+            "fallback (all non-silent points).")
+        mean_rho_real = mean_rho_shuf = float("nan")
+    print(headline_sweep)
+
+    pair_rows = []
+    for pi, pr in enumerate(pair_recs):
+        ranks, cohs = [], []
+        standout = 0
+        for k in basis_keys:
+            rk = rankdata(-grid[k]["coh"])
+            ranks.append(rk[pi])
+            cohs.append(grid[k]["coh"][pi])
+            if rk[pi] <= 5:
+                standout += 1
+        pair_rows.append(dict(
+            pair=pr["pair"], a=pr["a"], b=pr["b"], S_post=pr["S_post"],
+            G=pr["G"], E_post=pr["E_post"], S_rank=pr["S_post_rank"],
+            standout_fraction=(standout / len(basis_keys)
+                               if basis_keys else float("nan")),
+            mean_coh_rank=float(np.mean(ranks)) if ranks else float("nan"),
+            mean_coherence=float(np.nanmean(cohs)) if cohs else float("nan")))
+    by_standout = sorted(pair_rows, key=lambda r: -r["standout_fraction"])
+    print(f"per-pair basis: {basis_label}")
+    print("top-5 pairs by standout fraction: " +
+          ", ".join(f"{r['pair']} ({r['standout_fraction']:.2f}, "
+                    f"S rank {r['S_rank']})" for r in by_standout[:5]))
+    print("top-5 pairs by S:               " +
+          ", ".join(f"{r['pair']} (standout {r['standout_fraction']:.2f})"
+                    for r in pair_rows[:5]))
+    # Degeneracy check on the standout statistic: if a large block of
+    # pairs ties at the maximum coherence, tie-averaged ranks never
+    # reach the top 5 and every standout fraction is 0 — say so on the
+    # outputs rather than letting the column look like a bug.
+    standout_note = ""
+    if pair_rows and all(r["standout_fraction"] == 0.0 for r in pair_rows):
+        tie_counts = []
+        for k in basis_keys:
+            coh_k = grid[k]["coh"]
+            tie_counts.append(int(np.sum(coh_k == np.max(coh_k))))
+        tie_med = int(np.median(tie_counts)) if tie_counts else 0
+        standout_note = (
+            f" Note on the standout column: every standout fraction is "
+            f"0.00 on this network — at a typical basis point {tie_med} "
+            f"of {len(pair_recs)} pairs tie at the maximum peak "
+            f"coherence (quiescent, drift-dominated pairs saturate the "
+            f"readout at 1.000), so tie-averaged ranks never reach the "
+            f"top 5. The mean-coherence and mean-rank columns carry "
+            f"the pair information here.")
+        print(f"standout fractions: all 0.00 — median tie block at max "
+              f"coherence is {tie_med} of {len(pair_recs)} pairs per "
+              f"basis point (see the pairs-table note in the dashboard)")
+
+    # ------------------------------------------------------------- episodes
+    pert_rows = []        # rows for the perturbations CSV
+    pert_summary = []     # per (perturbed, delta_b), averaged over episodes
+    pert_headline = ""
+    if not single:
+        t_ep = time.time()
+        agg = {}          # (perturbed, delta_b) -> lists of episode means
+        pooled = {}       # delta_b -> pooled target |shifts|
+        for (g, d) in EP_GRID:
+            for db in DELTA_BS:
+                for pn in perturb_names:
+                    pj = li[pn]
+                    ep = run_episode(C, mono_in, g, d, driven, pj, db)
+                    tg = targets_of[pn]
+                    nt = [j for j in range(len(names))
+                          if j != pj and j not in tg]
+                    f0sh = ep["f0_stim"] - ep["f0_base"]
+                    dmpsh = ep["damp_stim"] - ep["damp_base"]
+                    for j in tg:
+                        pert_rows.append(dict(
+                            gain=g, drive=d, delta_b=db, perturbed=pn,
+                            target=names[j],
+                            f0_base=ep["f0_base"][j], f0_stim=ep["f0_stim"][j],
+                            f0_shift=f0sh[j], damp_base=ep["damp_base"][j],
+                            damp_stim=ep["damp_stim"][j],
+                            damp_shift=dmpsh[j]))
+                    pert_rows.append(dict(
+                        gain=g, drive=d, delta_b=db, perturbed=pn,
+                        target=f"NON-TARGET (mean of {len(nt)})",
+                        f0_base=float(np.nanmean(ep["f0_base"][nt])),
+                        f0_stim=float(np.nanmean(ep["f0_stim"][nt])),
+                        f0_shift=float(np.nanmean(f0sh[nt])),
+                        damp_base=float(np.nanmean(ep["damp_base"][nt])),
+                        damp_stim=float(np.nanmean(ep["damp_stim"][nt])),
+                        damp_shift=float(np.nanmean(dmpsh[nt]))))
+                    a = agg.setdefault((pn, db), dict(
+                        t_f0=[], t_f0_abs=[], t_damp=[], t_damp_abs=[],
+                        nt_f0=[], nt_damp=[], tone=[]))
+                    a["t_f0"].append(nanmean_safe(f0sh[tg]))
+                    a["t_f0_abs"].append(nanmean_safe(np.abs(f0sh[tg])))
+                    a["t_damp"].append(nanmean_safe(dmpsh[tg]))
+                    a["t_damp_abs"].append(nanmean_safe(np.abs(dmpsh[tg])))
+                    a["nt_f0"].append(nanmean_safe(f0sh[nt]))
+                    a["nt_damp"].append(nanmean_safe(dmpsh[nt]))
+                    a["tone"].append(float(np.mean(
+                        ep["tone_neuron_stim"][tg])))
+                    p = pooled.setdefault(db, dict(f0=[], damp=[]))
+                    p["f0"].extend([abs(float(x)) for x in f0sh[tg]
+                                    if math.isfinite(x)])
+                    p["damp"].extend([abs(float(x)) for x in dmpsh[tg]
+                                      if math.isfinite(x)])
+        for (pn, db) in sorted(agg):
+            a = agg[(pn, db)]
+            pert_summary.append(dict(
+                perturbed=pn, delta_b=db,
+                t_f0=float(np.mean(a["t_f0"])),
+                t_f0_abs=float(np.mean(a["t_f0_abs"])),
+                t_damp=float(np.mean(a["t_damp"])),
+                t_damp_abs=float(np.mean(a["t_damp_abs"])),
+                nt_f0=float(np.mean(a["nt_f0"])),
+                nt_damp=float(np.mean(a["nt_damp"])),
+                tone=float(np.mean(a["tone"]))))
+        print(f"episodes: {len(EP_GRID) * len(DELTA_BS) * len(perturb_names)} "
+              f"runs in {time.time() - t_ep:.0f} s")
+        print("perturbation summary (means over the "
+              f"{len(EP_GRID)} episode grid points):")
+        for r in pert_summary:
+            print(f"  {r['perturbed']} Δb={r['delta_b']:g}: target Δf0 "
+                  f"{sfmt(r['t_f0'])} Hz (|Δ| {fmt(r['t_f0_abs'])}), target "
+                  f"Δdamping {sfmt(r['t_damp'], 1)} ms (|Δ| "
+                  f"{fmt(r['t_damp_abs'], 1)}); non-target Δf0 "
+                  f"{sfmt(r['nt_f0'])} Hz, Δdamping {sfmt(r['nt_damp'], 1)} "
+                  f"ms; mean tone in targets {fmt(r['tone'])}")
+        print("DELTA_B = 0 CONTROL (pooled over all episodes and targets):")
+        for db in DELTA_BS:
+            p = pooled[db]
+            print(f"  Δb={db:g}: mean |Δf0| = "
+                  f"{float(np.mean(p['f0'])):.3f} Hz, mean |Δdamping| = "
+                  f"{float(np.mean(p['damp'])):.1f} ms "
+                  f"({len(p['f0'])} finite target shifts)")
+        s06 = [r for r in pert_summary if r["delta_b"] == 0.06]
+        s00 = [r for r in pert_summary if r["delta_b"] == 0.0]
+        if s06 and s00:
+            pert_headline = " Perturbation: " + "; ".join(
+                f"stimulating {r['perturbed']} at Δb = 0.06 moved its "
+                f"targets' f0 by {r['t_f0']:+.2f} Hz and damping by "
+                f"{r['t_damp']:+.1f} ms on average (non-targets "
+                f"{r['nt_f0']:+.2f} Hz / {r['nt_damp']:+.1f} ms)"
+                for r in s06) + "."
+
+    # ------------------------------------------------- representative runs
+    rep_labels = {}
+
+    def tag(key, label):
+        if key in grid:
+            rep_labels.setdefault(key, []).append(label)
+
+    tag((DEFAULT_GAIN, DEFAULT_DRIVE), "v2 operating point")
+    if partial_keys:
+        disc = max(partial_keys, key=lambda k: grid[k]["spread"])
+        tag(disc, "most discriminating partial point (largest coherence spread)")
+    locked_keys = [k for k, r in grid.items() if r["regime"] == "locked"]
+    if locked_keys:
+        tag(sorted(locked_keys)[-1], "locked point")
+    silent_keys = [k for k, r in grid.items() if r["regime"] == "silent"]
+    if silent_keys:
+        tag(min(silent_keys, key=lambda k: grid[k]["mean_rate"]),
+            "silent point")
+    rep_runs = []
+    for key in [(DEFAULT_GAIN, DEFAULT_DRIVE)] + [k for k in rep_labels
+                                                  if k != (DEFAULT_GAIN,
+                                                           DEFAULT_DRIVE)]:
+        if key not in rep_labels:
+            continue
+        g, d = key
+        r = grid[key]
+        full = analyse_run(C, g, d, driven, pulse_idx, pair_ij, li,
+                           want_trace=True)
+        info = (f"gain γ = {g:g}, drive = {d:g} — regime {r['regime']}; "
+                f"mean rate {r['mean_rate']:.1f} Hz; network f0 "
+                f"{fmt(r['net_f0'], 1)} Hz; mean coherence "
+                f"{fmt(r['mean_coh'], 3)} (spread {fmt(r['spread'], 3)}); "
+                f"Spearman(S, coherence) = {fmt(r['rho_S_real'])} "
+                f"(shuffled {fmt(r['rho_S_shuf'])}). Δb = 0.")
+        rep_runs.append(dict(
+            label=" · ".join(rep_labels[key]) +
+                  f" — gain {g:g}, drive {d:g} ({r['regime']})",
+            info=info, spikes=full["spikes"], v_trace=full["v_trace"],
+            tmax=int(T_TOTAL), marks=[PULSE_T],
+            sel=list(range(len(names)))))
+        print(f"representative run: {rep_runs[-1]['label']}")
+
+    # One FB4Y perturbation episode for the trace viewer.
+    if not single and perturb_names:
+        ep_pert = "FB4Y(EB/NO1)" if "FB4Y(EB/NO1)" in li else perturb_names[0]
+        ep_candidates = [k for k in EP_GRID
+                         if grid.get(k, {}).get("regime") == "partial"]
+        if ep_candidates:
+            ep_key = max(ep_candidates, key=lambda k: grid[k]["spread"])
+        else:
+            ep_key = (20.0, 10.0)
+        g, d = ep_key
+        pj = li[ep_pert]
+        ep = run_episode(C, mono_in, g, d, driven, pj, 0.06, want_trace=True)
+        tg = targets_of[ep_pert]
+        nt = [j for j in range(len(names)) if j != pj and j not in tg]
+        sel = [pj] + tg[:2] + nt[:1]
+        info = (f"Perturbation episode: {ep_pert} ({classes[ep_pert]}) "
+                f"stimulated with +{EP_EXTRA_I:g} current units during "
+                f"1500–2500 ms, at gain γ = {g:g}, drive = {d:g}, "
+                f"Δb = 0.06. Chart selection: the perturbed neuron, its "
+                f"targets {[names[j] for j in tg[:2]]}, and non-target "
+                f"{names[nt[0]]}. {ep_pert} fired at "
+                f"{ep['pert_rate_base']:.1f} Hz in the baseline window and "
+                f"{ep['pert_rate']:.1f} Hz while stimulated; mean tone "
+                f"across all neurons in the stimulation window was "
+                f"{ep['tone_stim']:.2f} (tone = 1 ↔ a steady 20 Hz "
+                f"monoaminergic input rate).")
+        rep_runs.append(dict(
+            label=f"perturbation episode — {ep_pert} stimulated "
+                  f"(gain {g:g}, drive {d:g}, Δb = 0.06)",
+            info=info, spikes=ep["spikes"], v_trace=ep["v_trace"],
+            tmax=int(EP_T), marks=[EP_STIM[0], EP_STIM[1]], sel=sel))
+        print(f"representative episode: {rep_runs[-1]['label']}")
+
+    if (DEFAULT_GAIN, DEFAULT_DRIVE) in grid:
+        pert = grid[(DEFAULT_GAIN, DEFAULT_DRIVE)]["pert"]
+        dec = "; ".join(
+            f"{t}: decay {('%.0f ms' % v[0]) if v[0] is not None else 'not fittable'}"
+            f" (peak {v[1]:.1f} mV)" for t, v in pert["decay"].items())
+        print(f"FB5U pulse at the v2 operating point: max |excess| "
+              f"{pert['max_abs_excess']:.1f} spikes, FB5U excess "
+              f"{pert['fb5u_excess']:+.1f}; envelope decay — {dec}")
+
+    # ---------------------------------------------------------------- outputs
+    sweep_path = os.path.join(OUTDIR, "phase5-sim-v4-sweep.csv")
+    with open(sweep_path, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["gain", "drive", "regime", "mean_rate_hz",
+                    "network_f0_hz", "mean_coherence", "coherence_spread_iqr",
+                    "spearman_S_real", "spearman_S_shuffled",
+                    "spearman_G_real"])
+        for gain in gains:
+            for drive in drives:
+                r = grid[(gain, drive)]
+                w.writerow([f"{gain:g}", f"{drive:g}", r["regime"],
+                            f"{r['mean_rate']:.2f}", fmt(r["net_f0"], 2),
+                            fmt(r["mean_coh"], 4), fmt(r["spread"], 4),
+                            fmt(r["rho_S_real"]), fmt(r["rho_S_shuf"]),
+                            fmt(r["rho_G_real"])])
+    print(f"wrote {sweep_path} ({len(grid)} rows)")
+
+    pairs_path = os.path.join(OUTDIR, "phase5-sim-v4-pairs.csv")
+    with open(pairs_path, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["pair", "a", "b", "S_post", "G", "E_post", "S_rank",
+                    "standout_fraction", "mean_coh_rank", "mean_coherence",
+                    "basis"])
+        for r in pair_rows:
+            w.writerow([r["pair"], r["a"], r["b"], f"{r['S_post']:.4f}",
+                        f"{r['G']:.4f}", f"{r['E_post']:.4f}", r["S_rank"],
+                        fmt(r["standout_fraction"], 3),
+                        fmt(r["mean_coh_rank"], 2),
+                        fmt(r["mean_coherence"], 4),
+                        "partial" if partial_keys else "fallback-nonsilent"])
+    print(f"wrote {pairs_path} ({len(pair_rows)} rows)")
+
+    pert_path = os.path.join(OUTDIR, "phase5-sim-v4-perturbations.csv")
+    with open(pert_path, "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["gain", "drive", "delta_b", "perturbed", "target",
+                    "f0_baseline_hz", "f0_stim_hz", "f0_shift_hz",
+                    "damping_baseline_ms", "damping_stim_ms",
+                    "damping_shift_ms"])
+        for r in pert_rows:
+            w.writerow([f"{r['gain']:g}", f"{r['drive']:g}",
+                        f"{r['delta_b']:g}", r["perturbed"], r["target"],
+                        fmt(r["f0_base"], 2), fmt(r["f0_stim"], 2),
+                        fmt(r["f0_shift"], 2), fmt(r["damp_base"], 1),
+                        fmt(r["damp_stim"], 1), fmt(r["damp_shift"], 1)])
+    print(f"wrote {pert_path} ({len(pert_rows)} rows)")
+
+    if not single:
+        png_path = os.path.join(OUTDIR, "phase5-sim-v4-regime-map.png")
+        make_regime_map(grid, png_path, input_names, len(names),
+                        len(pair_recs))
+        print(f"wrote {png_path}")
+
+    params_text = (
+        "Model: Izhikevich simple model, regular-spiking parameters for "
+        "every neuron (a=0.02, b=0.2 baseline, c=−65, d=8) — integrators "
+        "by design, so any resonance is loop-born. dt = 0.5 ms, "
+        "two-half-step voltage update. NETWORK ACCOUNTING: the dataset "
+        f"has {len(neurons)} neurons; {len(labelled)} carry a transmitter "
+        f"label (table read from {TX_SOURCE}), {len(assumed)} are "
+        "ASSUMED glutamate under Saul's adopted default (unlabelled, "
+        "name starts with FB, name does not contain DAN — names: "
+        f"{', '.join(assumed)}), and {len(excluded)} are excluded "
+        f"(the DAN-named neurons and the unlabelled hDeltaA/B neurons: "
+        f"{', '.join(excluded)}). Simulated: {len(names)} neurons, "
+        f"{len(pair_recs)} of the 127 reciprocal pairs. FAST COUPLING: "
+        "sign(transmitter of source) × |w| × gain γ; ACh +1, Glu −1 "
+        "(GluCl convention), GABA −1. Synapses: exponential current, "
+        f"tau_syn = {TAU_SYN:g} ms. MONOAMINE → b MODULATION: dopamine / "
+        "serotonin / octopamine neurons send NO fast coupling. Each "
+        "neuron j has a tone m_j — a leaky integral (TAU_M = "
+        f"{TAU_M:g} ms) of the summed spike train of j's monoaminergic "
+        "presynaptic partners (partners = nonzero W edge; tone not "
+        "weighted by |w|); each input spike adds "
+        f"{TONE_Q:g}, so a steady 20 Hz total input rate gives "
+        "m_j = 1. Neuron j integrates with b_j = 0.2 + Δb·m_j at every "
+        "step. Δb ∈ {0, 0.03, 0.06} is swept in the perturbation "
+        "episodes; the main sweep runs at Δb = 0, where monoamine "
+        "neurons are inert downstream (the built-in control). INPUT "
+        "SELECTION (tonic drive, whole run): "
+        f"{', '.join(input_names)}. PERTURBATION: one monoamine neuron "
+        f"at a time ({', '.join(perturb_names)}), +{EP_EXTRA_I:g} "
+        "current units for 1000 ms (1500–2500 ms) after a 1000 ms "
+        "baseline window (500–1500 ms), then 1000 ms recovery; episodes "
+        "run on the v3 partial-band grid points crossed with Δb. "
+        "DAMPING PROXY: the first lag at which the normalised "
+        "autocorrelation of the mean-centred voltage window falls "
+        "below 1/e (window length if it never does; NaN if the window "
+        "has zero variance). SWEEP: gain γ × drive, "
+        f"{len(grid)} points, real W and shuffled-W control "
+        "(off-diagonal coupling values permuted, seed 7) at every "
+        "point. Protocol per sweep run: 3000 ms; 500 ms transient "
+        "discarded; steady window 500–2000 ms for spectra and "
+        "coherence; at 2000 ms one extra pulse (+15 units, 10 ms) to "
+        "FB5U. REGIME DEFINITIONS (from the real-W run at each point): "
+        "silent = mean steady-window rate across the network &lt; 1 Hz; "
+        f"locked = mean peak pair coherence ≥ 0.98; otherwise partial. "
+        f"Coherence spread = IQR of the {len(pair_recs)} pair "
+        "coherences. W rebuilt from the 62-neuron hDelta run's "
+        "parsed_graph.json with the Phase 02 rule and verified against "
+        "the resonator-pairs file. S and P are readouts compared "
+        "afterwards — they never enter the dynamics.")
+
+    pert_note = (
+        "Each episode stimulates ONE monoamine neuron (+10 current "
+        "units, 1500–2500 ms) and reads the f0 / damping shifts of its "
+        "postsynaptic targets (baseline window 500–1500 ms vs "
+        "stimulation window), averaged over the 9 episode grid points "
+        "(the v3 partial band). At Δb = 0 the same stimulation must "
+        "move nothing downstream — that row is the control. Full "
+        "per-episode, per-target numbers are in "
+        "phase5-sim-v4-perturbations.csv."
+        if not single else
+        "Episodes are skipped in --single mode; run the full sweep "
+        "for the perturbation table.")
+
+    html_path = os.path.join(OUTDIR, "phase5-sim-v4-dashboard.html")
+    nbytes = build_dashboard(
+        html_path, names, classes, provenance, params_text,
+        headline_sweep + pert_headline,
+        (f"Per-pair combined statistics are computed over {basis_label}. "
+         f"Standout fraction = fraction of those points where the pair "
+         f"ranks in the top 5 by coherence." + standout_note),
+        pair_rows, grid, rep_runs, pair_rows[:5], pert_note, pert_summary)
+    print(f"wrote {html_path} ({nbytes} bytes)")
+    print(f"total elapsed: {time.time() - t_start:.0f} s")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
