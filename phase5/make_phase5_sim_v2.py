@@ -456,10 +456,13 @@ DASH_TEMPLATE = """<!DOCTYPE html>
 const DATA = %%DATA%%;
 const cv = document.getElementById('chart'), cx = cv.getContext('2d');
 const rv = document.getElementById('raster'), rx = rv.getContext('2d');
+const CH = {chart:380, raster:190};
 function fitCanvas(c){ const r=c.getBoundingClientRect();
-  c.width=r.width*2; c.height=c.getAttribute('height')*2;
+  const H = CH[c.id];
+  c.style.height = H+'px';
+  c.width=Math.round(r.width*2); c.height=H*2;
   c.getContext('2d').setTransform(2,0,0,2,0,0);
-  return {w:r.width, h:c.getAttribute('height')*1}; }
+  return {w:r.width, h:H}; }
 function selected(){ const s=[];
   document.querySelectorAll('input[data-n]').forEach(b=>{ if(b.checked) s.push(+b.dataset.n); });
   return s; }
