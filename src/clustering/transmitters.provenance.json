@@ -1,0 +1,434 @@
+{
+  "EPG(PB08)1": {
+    "evidence": "type EPG: 47/47 predicted bodies acetylcholine",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "EPG(PB08)3": {
+    "evidence": "type EPG: 47/47 predicted bodies acetylcholine",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "EPG(PB08)7": {
+    "evidence": "type EPG: 47/47 predicted bodies acetylcholine",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "EPG(PB08)8": {
+    "evidence": "type EPG: 47/47 predicted bodies acetylcholine",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "ER3a_b(ring)": {
+    "evidence": "type ER3a_b: 11/11 predicted bodies gaba (of 14 bodies)",
+    "nt": "gaba",
+    "source": "codex"
+  },
+  "ER6(ring)": {
+    "evidence": "type ER6: 4/4 predicted bodies gaba",
+    "nt": "gaba",
+    "source": "codex"
+  },
+  "ExR1(ring)": {
+    "evidence": "type ExR1: 2/2 predicted bodies gaba (of 4 bodies)",
+    "nt": "gaba",
+    "source": "codex"
+  },
+  "ExR4(ring)": {
+    "evidence": "type ExR4: 2/2 predicted bodies acetylcholine",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "ExR5(ring)": {
+    "evidence": "type ExR5: 4/4 predicted bodies glutamate",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "ExR6(ring)": {
+    "evidence": "type ExR6: 1/1 predicted bodies glutamate (of 2 bodies)",
+    "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "ExR7(ring)": {
+    "evidence": "type ExR7: 3/3 predicted bodies acetylcholine (of 4 bodies)",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "FB1C(NO1/NO3)": {
+    "evidence": "type FB1C: 3/3 predicted bodies dopamine (of 4 bodies)",
+    "nt": "dopamine",
+    "source": "codex"
+  },
+  "FB1H(NO2/3)": {
+    "evidence": "type FB1H: 2/2 predicted bodies dopamine",
+    "nt": "dopamine",
+    "source": "codex"
+  },
+  "FB2F_b": {
+    "evidence": "type FB2F_b: 4/4 predicted bodies glutamate",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "FB3A": {
+    "evidence": "type FB3A: 1/1 predicted bodies gaba (of 4 bodies)",
+    "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+    "nt": "gaba",
+    "source": "codex"
+  },
+  "FB4C(NO2)": {
+    "evidence": "type FB4C: 1/1 predicted bodies glutamate (of 2 bodies)",
+    "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "FB4D": {
+    "evidence": "type FB4D: 4/4 predicted bodies glutamate (of 6 bodies)",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "FB4F_a": {
+    "evidence": "type FB4F_a: 7/8 predicted bodies glutamate (of 9 bodies)",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "FB4F_b": {
+    "evidence": "type FB4F_b: 7/8 predicted bodies glutamate (of 9 bodies)",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "FB4G": {
+    "evidence": "type FB4G: 1/1 predicted bodies glutamate (of 2 bodies)",
+    "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "FB4I": {
+    "evidence": "type FB4I: 2/2 predicted bodies glutamate",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "FB4J": {
+    "evidence": "type FB4J: 1/1 predicted bodies glutamate (of 2 bodies)",
+    "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "FB4K": {
+    "evidence": "type FB4K: 1/1 predicted bodies serotonin (of 4 bodies)",
+    "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+    "nt": "serotonin",
+    "source": "codex"
+  },
+  "FB4L(PPM3-FB3/4-DAN)": {
+    "evidence": "PPM3 DAN cell type (name and cluster identity)",
+    "note": "Codex split: 1 SER / 1 GLUT of 2 predicted bodies, 2 unpredicted. DAN identity is the stronger evidence.",
+    "nt": "dopamine",
+    "source": "identity"
+  },
+  "FB4M(PPM3-FB3/4-NO-DAN)": {
+    "evidence": "type FB4M: 4/4 predicted bodies dopamine",
+    "nt": "dopamine",
+    "source": "codex"
+  },
+  "FB4N": {
+    "evidence": "type FB4N: 2/2 predicted bodies glutamate",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "FB4P_a": {
+    "evidence": "type FB4P_a: 4/4 predicted bodies glutamate",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "FB4P_b": {
+    "evidence": "type FB4P: 7/7 predicted bodies glutamate",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "FB4Q_a": {
+    "evidence": "No FB4Q_a type in Codex; family FB4Q 7/7 GLUT, FB4Q_b 4/4 GLUT",
+    "note": "Family-level inference, not a direct type call.",
+    "nt": "glutamate",
+    "source": "family-match"
+  },
+  "FB4R": {
+    "evidence": "type FB4R: 4/4 predicted bodies glutamate",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "FB4X": {
+    "evidence": "type FB4X: 2/2 predicted bodies glutamate",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "FB4Y(EB/NO1)": {
+    "evidence": "type FB4Y: 1/1 predicted bodies serotonin (of 6 bodies)",
+    "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+    "nt": "serotonin",
+    "source": "codex"
+  },
+  "FB4Z": {
+    "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "FB5A": {
+    "evidence": "type FB5A: 4/4 predicted bodies gaba",
+    "nt": "gaba",
+    "source": "codex"
+  },
+  "FB5D": {
+    "evidence": "type FB5D: 3/3 predicted bodies glutamate",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "FB5E": {
+    "evidence": "type FB5E: 3/3 predicted bodies glutamate",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "FB5H": {
+    "evidence": "Hulse et al. 2021, eLife 66039 (doi:10.7554/eLife.66039): FB5H is a PPL1-cluster DAN, TH+",
+    "note": "Codex lists the type (2 bodies) but predicts neither; the 2024 Eckstein hemibrain join also said dopamine.",
+    "nt": "dopamine",
+    "source": "literature"
+  },
+  "FB5O": {
+    "evidence": "type FB5O: 3/3 predicted bodies glutamate",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "FB5R": {
+    "evidence": "type FB5R: 9/10 predicted bodies glutamate (of 11 bodies)",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "FB5S": {
+    "evidence": "type FB5S: 6/6 predicted bodies glutamate",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "FB5U": {
+    "evidence": "type FB5U: 9/10 predicted bodies glutamate (of 11 bodies)",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "FB5X": {
+    "evidence": "type FB5X: 6/6 predicted bodies glutamate",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "LAL002": {
+    "evidence": "type LAL002: 2/2 predicted bodies glutamate",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "LAL013": {
+    "evidence": "type LAL013: 2/2 predicted bodies acetylcholine",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "LAL051": {
+    "evidence": "type LAL051: 2/2 predicted bodies glutamate",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "LAL052": {
+    "evidence": "type LAL052: 2/2 predicted bodies glutamate",
+    "nt": "glutamate",
+    "source": "codex"
+  },
+  "PEN_b(PB06b)3": {
+    "evidence": "No usable Codex call (type absent or no predicted bodies)",
+    "note": "Value carried over from the previous (Eckstein hemibrain join) table.",
+    "nt": "glutamate",
+    "source": "retained"
+  },
+  "PEN_b(PB06b)8": {
+    "evidence": "No usable Codex call (type absent or no predicted bodies)",
+    "note": "Value carried over from the previous (Eckstein hemibrain join) table.",
+    "nt": "glutamate",
+    "source": "retained"
+  },
+  "hDeltaA0": {
+    "evidence": "type hDeltaA: 12/12 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaA1": {
+    "evidence": "type hDeltaA: 12/12 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaA2": {
+    "evidence": "type hDeltaA: 12/12 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaA20": {
+    "evidence": "type hDeltaA: 12/12 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaA3": {
+    "evidence": "type hDeltaA: 12/12 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaA31": {
+    "evidence": "type hDeltaA: 12/12 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaA4": {
+    "evidence": "type hDeltaA: 12/12 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaA42": {
+    "evidence": "type hDeltaA: 12/12 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaA5": {
+    "evidence": "type hDeltaA: 12/12 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaA7": {
+    "evidence": "type hDeltaA: 12/12 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaA8": {
+    "evidence": "type hDeltaA: 12/12 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaB0": {
+    "evidence": "type hDeltaB: 18/18 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaB1": {
+    "evidence": "type hDeltaB: 18/18 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaB2": {
+    "evidence": "type hDeltaB: 18/18 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaB20": {
+    "evidence": "type hDeltaB: 18/18 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaB3": {
+    "evidence": "type hDeltaB: 18/18 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaB31": {
+    "evidence": "type hDeltaB: 18/18 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaB4": {
+    "evidence": "type hDeltaB: 18/18 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaB42": {
+    "evidence": "type hDeltaB: 18/18 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaB5": {
+    "evidence": "type hDeltaB: 18/18 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaB6": {
+    "evidence": "type hDeltaB: 18/18 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaB7": {
+    "evidence": "type hDeltaB: 18/18 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaB8": {
+    "evidence": "type hDeltaB: 18/18 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaB9": {
+    "evidence": "type hDeltaB: 18/18 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaH1": {
+    "evidence": "type hDeltaH: 8/8 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaH2": {
+    "evidence": "type hDeltaH: 8/8 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaH3": {
+    "evidence": "type hDeltaH: 8/8 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaH4": {
+    "evidence": "type hDeltaH: 8/8 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaH7": {
+    "evidence": "type hDeltaH: 8/8 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  },
+  "hDeltaH8": {
+    "evidence": "type hDeltaH: 8/8 predicted bodies acetylcholine",
+    "note": "Codex types are family-level for hDelta; instance inherits the unanimous family call.",
+    "nt": "acetylcholine",
+    "source": "codex"
+  }
+}
