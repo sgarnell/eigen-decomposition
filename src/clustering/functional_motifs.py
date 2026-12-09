@@ -3061,7 +3061,13 @@ def pathway_matrix_path(source_artifact: str | Path | None) -> Path | None:
     source = Path(source_artifact)
     if source.stem == "<in-memory>":
         return None
-    return source.parent / f"{MATRIX_INPUT_PREFIX}{input_variant(source)}.json"
+    variant = input_variant(source)
+    # Phase 03 names its artifacts eigen.<z_matrix config hash>.<eigen config
+    # hash>, but Phase 02 names its own artifact with the z_matrix config hash
+    # alone, so the sibling lookup keeps only the first variant segment.
+    if variant:
+        variant = "." + variant[1:].split(".", 1)[0]
+    return source.parent / f"{MATRIX_INPUT_PREFIX}{variant}.json"
 
 
 def load_pathway_matrix(source_artifact: str | Path | None) -> tuple[np.ndarray, list[str]]:
