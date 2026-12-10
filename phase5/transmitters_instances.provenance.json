@@ -1,0 +1,968 @@
+{
+  "FB4D_L_1": {
+    "evidence": "type FB4D: 4/4 predicted bodies glutamate (of 6 bodies)",
+    "instance": "FB4D_L_1",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4D"
+  },
+  "FB4D_R_3": {
+    "evidence": "type FB4D: 4/4 predicted bodies glutamate (of 6 bodies)",
+    "instance": "FB4D_R_3",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4D"
+  },
+  "FB4E_L_1": {
+    "evidence": "type FB4E: 3/4 predicted bodies gaba (of 8 bodies); tally {'GABA': 3, 'GLUT': 1}",
+    "instance": "FB4E_L_1",
+    "note": "Majority call; dissenting predictions in the tally.",
+    "nt": "gaba",
+    "source": "codex",
+    "via": "type FB4E"
+  },
+  "FB4E_L_2": {
+    "evidence": "type FB4E: 3/4 predicted bodies gaba (of 8 bodies); tally {'GABA': 3, 'GLUT': 1}",
+    "instance": "FB4E_L_2",
+    "note": "Majority call; dissenting predictions in the tally.",
+    "nt": "gaba",
+    "source": "codex",
+    "via": "type FB4E"
+  },
+  "FB4E_L_3": {
+    "evidence": "type FB4E: 3/4 predicted bodies gaba (of 8 bodies); tally {'GABA': 3, 'GLUT': 1}",
+    "instance": "FB4E_L_3",
+    "note": "Majority call; dissenting predictions in the tally.",
+    "nt": "gaba",
+    "source": "codex",
+    "via": "type FB4E"
+  },
+  "FB4E_L_4": {
+    "evidence": "type FB4E: 3/4 predicted bodies gaba (of 8 bodies); tally {'GABA': 3, 'GLUT': 1}",
+    "instance": "FB4E_L_4",
+    "note": "Majority call; dissenting predictions in the tally.",
+    "nt": "gaba",
+    "source": "codex",
+    "via": "type FB4E"
+  },
+  "FB4E_L_5": {
+    "evidence": "type FB4E: 3/4 predicted bodies gaba (of 8 bodies); tally {'GABA': 3, 'GLUT': 1}",
+    "instance": "FB4E_L_5",
+    "note": "Majority call; dissenting predictions in the tally.",
+    "nt": "gaba",
+    "source": "codex",
+    "via": "type FB4E"
+  },
+  "FB4E_L_6": {
+    "evidence": "type FB4E: 3/4 predicted bodies gaba (of 8 bodies); tally {'GABA': 3, 'GLUT': 1}",
+    "instance": "FB4E_L_6",
+    "note": "Majority call; dissenting predictions in the tally.",
+    "nt": "gaba",
+    "source": "codex",
+    "via": "type FB4E"
+  },
+  "FB4E_R_1": {
+    "evidence": "type FB4E: 3/4 predicted bodies gaba (of 8 bodies); tally {'GABA': 3, 'GLUT': 1}",
+    "instance": "FB4E_R_1",
+    "note": "Majority call; dissenting predictions in the tally.",
+    "nt": "gaba",
+    "source": "codex",
+    "via": "type FB4E"
+  },
+  "FB4E_R_2": {
+    "evidence": "type FB4E: 3/4 predicted bodies gaba (of 8 bodies); tally {'GABA': 3, 'GLUT': 1}",
+    "instance": "FB4E_R_2",
+    "note": "Majority call; dissenting predictions in the tally.",
+    "nt": "gaba",
+    "source": "codex",
+    "via": "type FB4E"
+  },
+  "FB4E_R_3": {
+    "evidence": "type FB4E: 3/4 predicted bodies gaba (of 8 bodies); tally {'GABA': 3, 'GLUT': 1}",
+    "instance": "FB4E_R_3",
+    "note": "Majority call; dissenting predictions in the tally.",
+    "nt": "gaba",
+    "source": "codex",
+    "via": "type FB4E"
+  },
+  "FB4E_R_4": {
+    "evidence": "type FB4E: 3/4 predicted bodies gaba (of 8 bodies); tally {'GABA': 3, 'GLUT': 1}",
+    "instance": "FB4E_R_4",
+    "note": "Majority call; dissenting predictions in the tally.",
+    "nt": "gaba",
+    "source": "codex",
+    "via": "type FB4E"
+  },
+  "FB4E_R_5": {
+    "evidence": "type FB4E: 3/4 predicted bodies gaba (of 8 bodies); tally {'GABA': 3, 'GLUT': 1}",
+    "instance": "FB4E_R_5",
+    "note": "Majority call; dissenting predictions in the tally.",
+    "nt": "gaba",
+    "source": "codex",
+    "via": "type FB4E"
+  },
+  "FB4F_a_L_4": {
+    "evidence": "type FB4F_a: 7/8 predicted bodies glutamate (of 9 bodies)",
+    "instance": "FB4F_a_L_4",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4F_a"
+  },
+  "FB4K_L_1": {
+    "evidence": "type FB4K: 1/1 predicted bodies serotonin (of 4 bodies)",
+    "instance": "FB4K_L_1",
+    "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+    "nt": "serotonin",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4K"
+  },
+  "FB4K_L_2": {
+    "evidence": "type FB4K: 1/1 predicted bodies serotonin (of 4 bodies)",
+    "instance": "FB4K_L_2",
+    "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+    "nt": "serotonin",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4K"
+  },
+  "FB4K_R_2": {
+    "evidence": "type FB4K: 1/1 predicted bodies serotonin (of 4 bodies)",
+    "instance": "FB4K_R_2",
+    "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+    "nt": "serotonin",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4K"
+  },
+  "FB4P_a_L_1": {
+    "evidence": "type FB4P_a: 4/4 predicted bodies glutamate",
+    "instance": "FB4P_a_L_1",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4P_a"
+  },
+  "FB4P_a_L_2": {
+    "evidence": "type FB4P_a: 4/4 predicted bodies glutamate",
+    "instance": "FB4P_a_L_2",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4P_a"
+  },
+  "FB4P_a_R_1": {
+    "evidence": "type FB4P_a: 4/4 predicted bodies glutamate",
+    "instance": "FB4P_a_R_1",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4P_a"
+  },
+  "FB4P_a_R_2": {
+    "evidence": "type FB4P_a: 4/4 predicted bodies glutamate",
+    "instance": "FB4P_a_R_2",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4P_a"
+  },
+  "FB4P_b_L_1": {
+    "evidence": "type FB4P: 7/7 predicted bodies glutamate",
+    "instance": "FB4P_b_L_1",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4P_b"
+  },
+  "FB4P_b_L_2": {
+    "evidence": "type FB4P: 7/7 predicted bodies glutamate",
+    "instance": "FB4P_b_L_2",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4P_b"
+  },
+  "FB4Q_a_L_1": {
+    "evidence": "No FB4Q_a type in Codex; family FB4Q 7/7 GLUT, FB4Q_b 4/4 GLUT",
+    "instance": "FB4Q_a_L_1",
+    "note": "Family-level inference, not a direct type call.",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4Q_a"
+  },
+  "FB4Y(EB/NO1)_L_1": {
+    "evidence": "type FB4Y: 1/1 predicted bodies serotonin (of 6 bodies)",
+    "instance": "FB4Y(EB/NO1)_L_1",
+    "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+    "nt": "serotonin",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4Y(EB/NO1)"
+  },
+  "FB4Y(EB/NO1)_R_1": {
+    "evidence": "type FB4Y: 1/1 predicted bodies serotonin (of 6 bodies)",
+    "instance": "FB4Y(EB/NO1)_R_1",
+    "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+    "nt": "serotonin",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4Y(EB/NO1)"
+  },
+  "FB4Y(EB/NO1)_R_2": {
+    "evidence": "type FB4Y: 1/1 predicted bodies serotonin (of 6 bodies)",
+    "instance": "FB4Y(EB/NO1)_R_2",
+    "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+    "nt": "serotonin",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4Y(EB/NO1)"
+  },
+  "FB4Z_L_1": {
+    "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+    "instance": "FB4Z_L_1",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4Z"
+  },
+  "FB4Z_L_2": {
+    "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+    "instance": "FB4Z_L_2",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4Z"
+  },
+  "FB4Z_L_3": {
+    "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+    "instance": "FB4Z_L_3",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4Z"
+  },
+  "FB4Z_L_4": {
+    "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+    "instance": "FB4Z_L_4",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4Z"
+  },
+  "FB4Z_L_5": {
+    "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+    "instance": "FB4Z_L_5",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4Z"
+  },
+  "FB4Z_L_6": {
+    "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+    "instance": "FB4Z_L_6",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4Z"
+  },
+  "FB4Z_L_7": {
+    "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+    "instance": "FB4Z_L_7",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4Z"
+  },
+  "FB4Z_L_8": {
+    "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+    "instance": "FB4Z_L_8",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4Z"
+  },
+  "FB4Z_R_1": {
+    "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+    "instance": "FB4Z_R_1",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4Z"
+  },
+  "FB4Z_R_2": {
+    "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+    "instance": "FB4Z_R_2",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4Z"
+  },
+  "FB4Z_R_3": {
+    "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+    "instance": "FB4Z_R_3",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4Z"
+  },
+  "FB4Z_R_4": {
+    "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+    "instance": "FB4Z_R_4",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4Z"
+  },
+  "FB4Z_R_5": {
+    "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+    "instance": "FB4Z_R_5",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4Z"
+  },
+  "FB4Z_R_6": {
+    "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+    "instance": "FB4Z_R_6",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4Z"
+  },
+  "FB4Z_R_7": {
+    "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+    "instance": "FB4Z_R_7",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4Z"
+  },
+  "FB4Z_R_8": {
+    "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+    "instance": "FB4Z_R_8",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB4Z"
+  },
+  "FB5A_L_1": {
+    "evidence": "type FB5A: 4/4 predicted bodies gaba",
+    "instance": "FB5A_L_1",
+    "nt": "gaba",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5A"
+  },
+  "FB5A_L_2": {
+    "evidence": "type FB5A: 4/4 predicted bodies gaba",
+    "instance": "FB5A_L_2",
+    "nt": "gaba",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5A"
+  },
+  "FB5A_R_1": {
+    "evidence": "type FB5A: 4/4 predicted bodies gaba",
+    "instance": "FB5A_R_1",
+    "nt": "gaba",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5A"
+  },
+  "FB5A_R_2": {
+    "evidence": "type FB5A: 4/4 predicted bodies gaba",
+    "instance": "FB5A_R_2",
+    "nt": "gaba",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5A"
+  },
+  "FB5C_L_1": {
+    "evidence": "type FB5C: 3/3 predicted bodies glutamate (of 3 bodies); tally {'GLUT': 3}",
+    "instance": "FB5C_L_1",
+    "note": "",
+    "nt": "glutamate",
+    "source": "codex",
+    "via": "type FB5C"
+  },
+  "FB5D_L_1": {
+    "evidence": "type FB5D: 3/3 predicted bodies glutamate",
+    "instance": "FB5D_L_1",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5D"
+  },
+  "FB5D_R_1": {
+    "evidence": "type FB5D: 3/3 predicted bodies glutamate",
+    "instance": "FB5D_R_1",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5D"
+  },
+  "FB5E_L_1": {
+    "evidence": "type FB5E: 3/3 predicted bodies glutamate",
+    "instance": "FB5E_L_1",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5E"
+  },
+  "FB5E_R_1": {
+    "evidence": "type FB5E: 3/3 predicted bodies glutamate",
+    "instance": "FB5E_R_1",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5E"
+  },
+  "FB5G_R_4": {
+    "evidence": "type FB5G: 6/6 predicted bodies glutamate (of 6 bodies); tally {'GLUT': 6}",
+    "instance": "FB5G_R_4",
+    "note": "",
+    "nt": "glutamate",
+    "source": "codex",
+    "via": "type FB5G"
+  },
+  "FB5H_L_1": {
+    "evidence": "Hulse et al. 2021, eLife 66039 (doi:10.7554/eLife.66039): FB5H is a PPL1-cluster DAN, TH+",
+    "instance": "FB5H_L_1",
+    "note": "Codex lists the type (2 bodies) but predicts neither; the 2024 Eckstein hemibrain join also said dopamine.",
+    "nt": "dopamine",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5H"
+  },
+  "FB5H_R_1": {
+    "evidence": "Hulse et al. 2021, eLife 66039 (doi:10.7554/eLife.66039): FB5H is a PPL1-cluster DAN, TH+",
+    "instance": "FB5H_R_1",
+    "note": "Codex lists the type (2 bodies) but predicts neither; the 2024 Eckstein hemibrain join also said dopamine.",
+    "nt": "dopamine",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5H"
+  },
+  "FB5O_R_1": {
+    "evidence": "type FB5O: 3/3 predicted bodies glutamate",
+    "instance": "FB5O_R_1",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5O"
+  },
+  "FB5Q_L_1": {
+    "evidence": "type FB5Q: 4/4 predicted bodies glutamate (of 4 bodies); tally {'GLUT': 4}",
+    "instance": "FB5Q_L_1",
+    "note": "",
+    "nt": "glutamate",
+    "source": "codex",
+    "via": "type FB5Q"
+  },
+  "FB5Q_L_2": {
+    "evidence": "type FB5Q: 4/4 predicted bodies glutamate (of 4 bodies); tally {'GLUT': 4}",
+    "instance": "FB5Q_L_2",
+    "note": "",
+    "nt": "glutamate",
+    "source": "codex",
+    "via": "type FB5Q"
+  },
+  "FB5Q_R_1": {
+    "evidence": "type FB5Q: 4/4 predicted bodies glutamate (of 4 bodies); tally {'GLUT': 4}",
+    "instance": "FB5Q_R_1",
+    "note": "",
+    "nt": "glutamate",
+    "source": "codex",
+    "via": "type FB5Q"
+  },
+  "FB5Q_R_2": {
+    "evidence": "type FB5Q: 4/4 predicted bodies glutamate (of 4 bodies); tally {'GLUT': 4}",
+    "instance": "FB5Q_R_2",
+    "note": "",
+    "nt": "glutamate",
+    "source": "codex",
+    "via": "type FB5Q"
+  },
+  "FB5R_L_1": {
+    "evidence": "type FB5R: 9/10 predicted bodies glutamate (of 11 bodies)",
+    "instance": "FB5R_L_1",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5R"
+  },
+  "FB5R_L_2": {
+    "evidence": "type FB5R: 9/10 predicted bodies glutamate (of 11 bodies)",
+    "instance": "FB5R_L_2",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5R"
+  },
+  "FB5R_L_3": {
+    "evidence": "type FB5R: 9/10 predicted bodies glutamate (of 11 bodies)",
+    "instance": "FB5R_L_3",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5R"
+  },
+  "FB5R_R_1": {
+    "evidence": "type FB5R: 9/10 predicted bodies glutamate (of 11 bodies)",
+    "instance": "FB5R_R_1",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5R"
+  },
+  "FB5R_R_2": {
+    "evidence": "type FB5R: 9/10 predicted bodies glutamate (of 11 bodies)",
+    "instance": "FB5R_R_2",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5R"
+  },
+  "FB5R_R_3": {
+    "evidence": "type FB5R: 9/10 predicted bodies glutamate (of 11 bodies)",
+    "instance": "FB5R_R_3",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5R"
+  },
+  "FB5S_L_1": {
+    "evidence": "type FB5S: 6/6 predicted bodies glutamate",
+    "instance": "FB5S_L_1",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5S"
+  },
+  "FB5S_L_2": {
+    "evidence": "type FB5S: 6/6 predicted bodies glutamate",
+    "instance": "FB5S_L_2",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5S"
+  },
+  "FB5S_L_3": {
+    "evidence": "type FB5S: 6/6 predicted bodies glutamate",
+    "instance": "FB5S_L_3",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5S"
+  },
+  "FB5S_L_4": {
+    "evidence": "type FB5S: 6/6 predicted bodies glutamate",
+    "instance": "FB5S_L_4",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5S"
+  },
+  "FB5S_R_1": {
+    "evidence": "type FB5S: 6/6 predicted bodies glutamate",
+    "instance": "FB5S_R_1",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5S"
+  },
+  "FB5S_R_2": {
+    "evidence": "type FB5S: 6/6 predicted bodies glutamate",
+    "instance": "FB5S_R_2",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5S"
+  },
+  "FB5S_R_3": {
+    "evidence": "type FB5S: 6/6 predicted bodies glutamate",
+    "instance": "FB5S_R_3",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5S"
+  },
+  "FB5U_L_1": {
+    "evidence": "type FB5U: 9/10 predicted bodies glutamate (of 11 bodies)",
+    "instance": "FB5U_L_1",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5U"
+  },
+  "FB5U_R_1": {
+    "evidence": "type FB5U: 9/10 predicted bodies glutamate (of 11 bodies)",
+    "instance": "FB5U_R_1",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5U"
+  },
+  "FB5U_R_2": {
+    "evidence": "type FB5U: 9/10 predicted bodies glutamate (of 11 bodies)",
+    "instance": "FB5U_R_2",
+    "nt": "glutamate",
+    "source": "table (78-entry Codex table)",
+    "via": "type FB5U"
+  },
+  "FB5W_L_1": {
+    "evidence": "type FB5W: 4/6 predicted bodies glutamate (of 6 bodies); tally {'GLUT': 4, 'SER': 2}",
+    "instance": "FB5W_L_1",
+    "note": "Majority call; dissenting predictions in the tally.",
+    "nt": "glutamate",
+    "source": "codex",
+    "via": "type FB5W"
+  },
+  "FB5Z_R_2": {
+    "evidence": "type FB5Z: 4/4 predicted bodies glutamate (of 4 bodies); tally {'GLUT': 4}",
+    "instance": "FB5Z_R_2",
+    "note": "",
+    "nt": "glutamate",
+    "source": "codex",
+    "via": "type FB5Z"
+  },
+  "hDeltaA_01_C1_1": {
+    "evidence": "family hDeltaA: 12/12 predicted bodies acetylcholine (of 12 bodies); tally {'ACH': 12}",
+    "instance": "hDeltaA_01_C1_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaA"
+  },
+  "hDeltaA_02_C2_1": {
+    "evidence": "family hDeltaA: 12/12 predicted bodies acetylcholine (of 12 bodies); tally {'ACH': 12}",
+    "instance": "hDeltaA_02_C2_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaA"
+  },
+  "hDeltaA_03_C3_1": {
+    "evidence": "family hDeltaA: 12/12 predicted bodies acetylcholine (of 12 bodies); tally {'ACH': 12}",
+    "instance": "hDeltaA_03_C3_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaA"
+  },
+  "hDeltaA_04_C4_1": {
+    "evidence": "family hDeltaA: 12/12 predicted bodies acetylcholine (of 12 bodies); tally {'ACH': 12}",
+    "instance": "hDeltaA_04_C4_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaA"
+  },
+  "hDeltaA_05_C5_1": {
+    "evidence": "family hDeltaA: 12/12 predicted bodies acetylcholine (of 12 bodies); tally {'ACH': 12}",
+    "instance": "hDeltaA_05_C5_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaA"
+  },
+  "hDeltaA_07_C6_1": {
+    "evidence": "family hDeltaA: 12/12 predicted bodies acetylcholine (of 12 bodies); tally {'ACH': 12}",
+    "instance": "hDeltaA_07_C6_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaA"
+  },
+  "hDeltaA_08_C7_1": {
+    "evidence": "family hDeltaA: 12/12 predicted bodies acetylcholine (of 12 bodies); tally {'ACH': 12}",
+    "instance": "hDeltaA_08_C7_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaA"
+  },
+  "hDeltaA_10_C8_1": {
+    "evidence": "family hDeltaA: 12/12 predicted bodies acetylcholine (of 12 bodies); tally {'ACH': 12}",
+    "instance": "hDeltaA_10_C8_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaA"
+  },
+  "hDeltaA_11_C9_1": {
+    "evidence": "family hDeltaA: 12/12 predicted bodies acetylcholine (of 12 bodies); tally {'ACH': 12}",
+    "instance": "hDeltaA_11_C9_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaA"
+  },
+  "hDeltaA_12_C10_1": {
+    "evidence": "family hDeltaA: 12/12 predicted bodies acetylcholine (of 12 bodies); tally {'ACH': 12}",
+    "instance": "hDeltaA_12_C10_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaA"
+  },
+  "hDeltaA_13_C11_1": {
+    "evidence": "family hDeltaA: 12/12 predicted bodies acetylcholine (of 12 bodies); tally {'ACH': 12}",
+    "instance": "hDeltaA_13_C11_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaA"
+  },
+  "hDeltaA_14_C12_1": {
+    "evidence": "family hDeltaA: 12/12 predicted bodies acetylcholine (of 12 bodies); tally {'ACH': 12}",
+    "instance": "hDeltaA_14_C12_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaA"
+  },
+  "hDeltaH_01_C1_1": {
+    "evidence": "family hDeltaH: 8/8 predicted bodies acetylcholine (of 8 bodies); tally {'ACH': 8}",
+    "instance": "hDeltaH_01_C1_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaH"
+  },
+  "hDeltaH_03_C2_1": {
+    "evidence": "family hDeltaH: 8/8 predicted bodies acetylcholine (of 8 bodies); tally {'ACH': 8}",
+    "instance": "hDeltaH_03_C2_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaH"
+  },
+  "hDeltaH_04_C3_1": {
+    "evidence": "family hDeltaH: 8/8 predicted bodies acetylcholine (of 8 bodies); tally {'ACH': 8}",
+    "instance": "hDeltaH_04_C3_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaH"
+  },
+  "hDeltaH_07_C4_1": {
+    "evidence": "family hDeltaH: 8/8 predicted bodies acetylcholine (of 8 bodies); tally {'ACH': 8}",
+    "instance": "hDeltaH_07_C4_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaH"
+  },
+  "hDeltaH_08_C5_1": {
+    "evidence": "family hDeltaH: 8/8 predicted bodies acetylcholine (of 8 bodies); tally {'ACH': 8}",
+    "instance": "hDeltaH_08_C5_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaH"
+  },
+  "hDeltaH_11_C6_1": {
+    "evidence": "family hDeltaH: 8/8 predicted bodies acetylcholine (of 8 bodies); tally {'ACH': 8}",
+    "instance": "hDeltaH_11_C6_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaH"
+  },
+  "hDeltaH_12_C7_1": {
+    "evidence": "family hDeltaH: 8/8 predicted bodies acetylcholine (of 8 bodies); tally {'ACH': 8}",
+    "instance": "hDeltaH_12_C7_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaH"
+  },
+  "hDeltaH_14_C8_1": {
+    "evidence": "family hDeltaH: 8/8 predicted bodies acetylcholine (of 8 bodies); tally {'ACH': 8}",
+    "instance": "hDeltaH_14_C8_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaH"
+  },
+  "hDeltaI_01_C1_1": {
+    "evidence": "family hDeltaI: 17/17 predicted bodies acetylcholine (of 17 bodies); tally {'ACH': 17}",
+    "instance": "hDeltaI_01_C1_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaI"
+  },
+  "hDeltaI_02_C2_1": {
+    "evidence": "family hDeltaI: 17/17 predicted bodies acetylcholine (of 17 bodies); tally {'ACH': 17}",
+    "instance": "hDeltaI_02_C2_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaI"
+  },
+  "hDeltaI_03_C3_1": {
+    "evidence": "family hDeltaI: 17/17 predicted bodies acetylcholine (of 17 bodies); tally {'ACH': 17}",
+    "instance": "hDeltaI_03_C3_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaI"
+  },
+  "hDeltaI_03_C3_2": {
+    "evidence": "family hDeltaI: 17/17 predicted bodies acetylcholine (of 17 bodies); tally {'ACH': 17}",
+    "instance": "hDeltaI_03_C3_2",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaI"
+  },
+  "hDeltaI_04_C3_1": {
+    "evidence": "family hDeltaI: 17/17 predicted bodies acetylcholine (of 17 bodies); tally {'ACH': 17}",
+    "instance": "hDeltaI_04_C3_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaI"
+  },
+  "hDeltaI_04_C4_1": {
+    "evidence": "family hDeltaI: 17/17 predicted bodies acetylcholine (of 17 bodies); tally {'ACH': 17}",
+    "instance": "hDeltaI_04_C4_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaI"
+  },
+  "hDeltaI_05_C4_1": {
+    "evidence": "family hDeltaI: 17/17 predicted bodies acetylcholine (of 17 bodies); tally {'ACH': 17}",
+    "instance": "hDeltaI_05_C4_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaI"
+  },
+  "hDeltaI_05_C4_2": {
+    "evidence": "family hDeltaI: 17/17 predicted bodies acetylcholine (of 17 bodies); tally {'ACH': 17}",
+    "instance": "hDeltaI_05_C4_2",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaI"
+  },
+  "hDeltaI_06_C5_1": {
+    "evidence": "family hDeltaI: 17/17 predicted bodies acetylcholine (of 17 bodies); tally {'ACH': 17}",
+    "instance": "hDeltaI_06_C5_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaI"
+  },
+  "hDeltaI_07_C6_1": {
+    "evidence": "family hDeltaI: 17/17 predicted bodies acetylcholine (of 17 bodies); tally {'ACH': 17}",
+    "instance": "hDeltaI_07_C6_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaI"
+  },
+  "hDeltaI_08_C7_1": {
+    "evidence": "family hDeltaI: 17/17 predicted bodies acetylcholine (of 17 bodies); tally {'ACH': 17}",
+    "instance": "hDeltaI_08_C7_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaI"
+  },
+  "hDeltaI_09_C8_1": {
+    "evidence": "family hDeltaI: 17/17 predicted bodies acetylcholine (of 17 bodies); tally {'ACH': 17}",
+    "instance": "hDeltaI_09_C8_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaI"
+  },
+  "hDeltaI_11_C9_1": {
+    "evidence": "family hDeltaI: 17/17 predicted bodies acetylcholine (of 17 bodies); tally {'ACH': 17}",
+    "instance": "hDeltaI_11_C9_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaI"
+  },
+  "hDeltaI_11_C9_2": {
+    "evidence": "family hDeltaI: 17/17 predicted bodies acetylcholine (of 17 bodies); tally {'ACH': 17}",
+    "instance": "hDeltaI_11_C9_2",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaI"
+  },
+  "hDeltaI_12_C10_1": {
+    "evidence": "family hDeltaI: 17/17 predicted bodies acetylcholine (of 17 bodies); tally {'ACH': 17}",
+    "instance": "hDeltaI_12_C10_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaI"
+  },
+  "hDeltaI_12_C10_2": {
+    "evidence": "family hDeltaI: 17/17 predicted bodies acetylcholine (of 17 bodies); tally {'ACH': 17}",
+    "instance": "hDeltaI_12_C10_2",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaI"
+  },
+  "hDeltaI_13_C11_1": {
+    "evidence": "family hDeltaI: 17/17 predicted bodies acetylcholine (of 17 bodies); tally {'ACH': 17}",
+    "instance": "hDeltaI_13_C11_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaI"
+  },
+  "hDeltaI_14_C12_1": {
+    "evidence": "family hDeltaI: 17/17 predicted bodies acetylcholine (of 17 bodies); tally {'ACH': 17}",
+    "instance": "hDeltaI_14_C12_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaI"
+  },
+  "hDeltaJ_04_C4_3": {
+    "evidence": "family hDeltaJ: 25/28 predicted bodies acetylcholine (of 30 bodies); tally {'ACH': 25, 'SER': 3}",
+    "instance": "hDeltaJ_04_C4_3",
+    "note": "Majority call; dissenting predictions in the tally.",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaJ"
+  },
+  "hDeltaK_03_C3_1": {
+    "evidence": "family hDeltaK: 26/26 predicted bodies serotonin (of 31 bodies); tally {'SER': 26}",
+    "instance": "hDeltaK_03_C3_1",
+    "note": "",
+    "nt": "serotonin",
+    "source": "codex",
+    "via": "family hDeltaK"
+  },
+  "hDeltaM_01_C1_1": {
+    "evidence": "family hDeltaM: 8/8 predicted bodies acetylcholine (of 8 bodies); tally {'ACH': 8}",
+    "instance": "hDeltaM_01_C1_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaM"
+  },
+  "hDeltaM_02_C2_1": {
+    "evidence": "family hDeltaM: 8/8 predicted bodies acetylcholine (of 8 bodies); tally {'ACH': 8}",
+    "instance": "hDeltaM_02_C2_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaM"
+  },
+  "hDeltaM_03_C2_1": {
+    "evidence": "family hDeltaM: 8/8 predicted bodies acetylcholine (of 8 bodies); tally {'ACH': 8}",
+    "instance": "hDeltaM_03_C2_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaM"
+  },
+  "hDeltaM_05_C3_1": {
+    "evidence": "family hDeltaM: 8/8 predicted bodies acetylcholine (of 8 bodies); tally {'ACH': 8}",
+    "instance": "hDeltaM_05_C3_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaM"
+  },
+  "hDeltaM_07_C4_1": {
+    "evidence": "family hDeltaM: 8/8 predicted bodies acetylcholine (of 8 bodies); tally {'ACH': 8}",
+    "instance": "hDeltaM_07_C4_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaM"
+  },
+  "hDeltaM_08_C5_1": {
+    "evidence": "family hDeltaM: 8/8 predicted bodies acetylcholine (of 8 bodies); tally {'ACH': 8}",
+    "instance": "hDeltaM_08_C5_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaM"
+  },
+  "hDeltaM_10_C6_1": {
+    "evidence": "family hDeltaM: 8/8 predicted bodies acetylcholine (of 8 bodies); tally {'ACH': 8}",
+    "instance": "hDeltaM_10_C6_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaM"
+  },
+  "hDeltaM_13_C7_1": {
+    "evidence": "family hDeltaM: 8/8 predicted bodies acetylcholine (of 8 bodies); tally {'ACH': 8}",
+    "instance": "hDeltaM_13_C7_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaM"
+  },
+  "hDeltaM_14_C8_1": {
+    "evidence": "family hDeltaM: 8/8 predicted bodies acetylcholine (of 8 bodies); tally {'ACH': 8}",
+    "instance": "hDeltaM_14_C8_1",
+    "note": "",
+    "nt": "acetylcholine",
+    "source": "codex",
+    "via": "family hDeltaM"
+  }
+}
