@@ -69,6 +69,15 @@ pinned to the bottom of the pairs table under every sort: they
 have no measurable coherence to sort by. Rendering only; no
 numbers change.
 
+Dashboard codex (2026-12-10, Saul's request): a computational
+codex at the bottom of the dashboard lists every equation behind
+the displayed numbers (w, S_post, neuron, coupling, bump, tone /
+b_eff, rate gate, coherence, Spearman, ranks, regimes, f0,
+damping, protocol), numbered, with footnote markers [n] in the
+block and column headers jumping to the defining entry. Rendering
+only; no numbers change. Keep CODEX in step with the definitions
+it documents.
+
 --- the v6 header, retained for provenance ---
 Phase 5 simulator v6 — v5 with a vector bump input (hDeltaH).
 
@@ -213,6 +222,7 @@ import csv
 import json
 import math
 import os
+import re
 import sys
 
 import numpy as np
@@ -746,6 +756,179 @@ CLASS_LABEL = {"acetylcholine": "acetylcholine (ACh, +)",
                "serotonin": "serotonin (monoamine → b modulation; no fast coupling)",
                "octopamine": "octopamine (monoamine → b modulation; no fast coupling)"}
 
+# --------------------------------------------------------------------- codex
+# The computational codex rendered at the bottom of the dashboard
+# (Saul's request, 2026-12-10): every equation behind the displayed
+# numbers, numbered, with footnote markers [n] in the block and
+# column headers jumping to the defining entry. Entries are
+# (short title, equation HTML, gloss HTML); fn(*ns) renders markers.
+# Keep this in step with the code: if a definition changes, its
+# codex entry changes with it.
+CODEX = [
+    ("Unified weight w (Phase 02)",
+     "w = s·tanh(α·ln(post_z / (pre_z + ε))),&nbsp; "
+     "s = (pre_z + post_z)/2,&nbsp; α = 1, ε = 0.1",
+     "One signed number per directed connection, built from the two "
+     "FlyBrainLab prominence scores (pre_z, post_z). The sign says "
+     "which side's z is larger — pre- vs post-dominance — NOT "
+     "excitation vs inhibition. |w| feeds the coupling [4] and "
+     "G [2]."),
+    ("Resonator score S_post",
+     "G = √(|w_ab|·|w_ba|),&nbsp; "
+     "E_post = √(post_z(a→b)·post_z(b→a)),&nbsp; S_post = G·E_post",
+     "Defined only for reciprocal pairs (a→b and b→a both present). "
+     "S rank is the pair's position when all 481 reciprocal pairs "
+     "are ordered by S_post (1 = highest). S is the hypothesis "
+     "under test: it never enters the dynamics and is only compared "
+     "against the simulated coherence afterwards [9]."),
+    ("Neuron equations (Izhikevich, regular-spiking)",
+     "dv/dt = 0.04v² + 5v + 140 − u + I,&nbsp; du/dt = a(bv − u);"
+     "&nbsp; if v ≥ 30: v ← c, u ← u + d.&nbsp; "
+     "a = 0.02, b = 0.2, c = −65, d = 8 for every neuron; dt = 0.5 ms",
+     "v is voltage, u the recovery variable (the brake: u is pulled "
+     "toward b·v and subtracts from v's growth). Regular-spiking "
+     "parameters make every neuron an integrator by design — no "
+     "neuron rings on its own, so any resonance is loop-born. "
+     "I is the total input current: bump drive [5] plus synaptic "
+     "current [4]."),
+    ("Fast coupling",
+     "C[to, from] = sign(transmitter of source)·|w|&nbsp; "
+     "(ACh +1, Glu −1, GABA −1, monoamine 0); each presynaptic "
+     "spike adds γ·C to the target's synaptic current, which then "
+     "decays exponentially, τ_syn = 5 ms.&nbsp; "
+     "γ ∈ {10, 20, 30, 60, 100} (sweep axis)",
+     "The sign of a synapse comes from the source's transmitter "
+     "class, never from the sign of w [1]. γ converts the "
+     "dimensionless w into current units; it is declared and swept "
+     "because the Phase 02 rule discarded the absolute synaptic "
+     "scale. Monoamine neurons have no fast coupling at all — "
+     "they act through [6]."),
+    ("Bump input (tonic drive)",
+     "I_i = drive · exp(−(col_i − centre)²/(2σ²)), peak-normalised,"
+     "&nbsp; σ = 1.5 columns, centre between C4 and C5; weights "
+     "[0.07, 0.26, 0.64, 1.00, 1.00, 0.64, 0.26, 0.07] over the "
+     "hDeltaH instances C1–C8.&nbsp; drive ∈ {2, 4, 6, 10, 16} "
+     "(sweep axis)",
+     "Constant current into the eight hDeltaH neurons for the whole "
+     "run, shaped as a Gaussian bump over their true column order. "
+     "The sweep's drive value is the PEAK current (an isolated "
+     "neuron's rheobase is I ≈ 4, so drive 4 is threshold at the "
+     "bump centre). One fixed bump position; no other neuron "
+     "receives tonic drive."),
+    ("Monoamine tone and b modulation",
+     "m_j = leaky integral (τ_m = 250 ms) of the spike train of "
+     "j's monoaminergic presynaptic partners, +0.2 per input spike "
+     "(unweighted by |w|; partner = nonzero W edge), so a steady "
+     "20 Hz total input rate gives m_j = 1.&nbsp; "
+     "b_j = b₀ + Δb·m_j,&nbsp; b₀ = 0.2, Δb ∈ {0, 0.03, 0.06}",
+     "The declared monoamine convention: dopamine / serotonin / "
+     "octopamine neurons send no fast current [4]; instead their "
+     "activity builds a slow tone in each target that re-tunes "
+     "the target's brake sensitivity b [3]. Δb = 0 is the inert "
+     "control — same stimulation, no downstream effect. The "
+     "prediction being read out: f0 [12] and damping [13] move "
+     "together while the tone is up."),
+    ("Firing rate and the activity gate",
+     "rate = spikes in window / window length (Hz); steady window "
+     "500–2000 ms.&nbsp; A pair is ranked at a grid point only if "
+     "BOTH neurons fire at ≥ 1 Hz there",
+     "Rate A / rate B are each neuron's mean rate over the partial "
+     "grid points [11]. The gate exists because coherence [8] "
+     "between two quiet traces reads ≈ 1.000 without any synchrony "
+     "— pairs that never pass are marked (silent) and get no rank."),
+    ("Coherence (per pair)",
+     "Magnitude-squared Welch coherence of the two neurons' "
+     "steady-window (500–2000 ms) voltage traces — 512-sample "
+     "(256 ms) Hann segments, 50% overlap; the pair's number is "
+     "the peak over the 2–80 Hz band.&nbsp; Mean coherence = "
+     "average over the partial grid points [11]",
+     "Coherence measures phase-consistency — how reliably the two "
+     "traces move together at some frequency. It tests "
+     "togetherness, not loop structure: a reciprocal resonator, "
+     "one-way entrainment, and shared input can all score high, "
+     "which is why the shuffled control [9] and the perturbation "
+     "readouts [12][13] carry the discriminating weight."),
+    ("Spearman ρ and the shuffled control",
+     "ρ = Pearson correlation of the ranks of S_post [2] and "
+     "coherence [8] across pairs at one grid point (ties share "
+     "averaged ranks); headline = mean ρ over the partial points "
+     "[11]; gated ρ restricts to pairs passing the activity "
+     "gate [7].&nbsp; Control: identical protocol with the "
+     "off-diagonal coupling values permuted (seed 7)",
+     "This is the test of S: if S nominates real resonators, "
+     "high-S pairs should cohere more than low-S pairs, and more "
+     "than the same pairs do under shuffled wiring. The regime "
+     "map shows raw ρ per grid point (real W); the headline "
+     "reports raw and gated means, real vs shuffled."),
+    ("Coherence rank and standout fraction",
+     "At each partial point [11], the firing pairs [7] are ordered "
+     "by coherence [8], 1 = highest, ties sharing averaged ranks.&nbsp; "
+     "Mean coherence rank = the pair's average position over the "
+     "points where it was ranked; standout fraction = share of "
+     "its ranked points where it placed in the top 5",
+     "Where the pair actually sits in the coherence queue, as "
+     "opposed to where S predicted it would sit [2]. A standout "
+     "fraction of 0.36 means the pair made the coherence top 5 at "
+     "36% of the points where it could be ranked."),
+    ("Regimes (per grid point)",
+     "silent: mean steady-window rate across the network &lt; 1 Hz;"
+     "&nbsp; locked: mean peak pair coherence [8] ≥ 0.98;"
+     "&nbsp; otherwise partial.&nbsp; Classified from the real-W run",
+     "Only partial points can discriminate S [9]: in silent points "
+     "nothing fires, in locked points everything coheres with "
+     "everything. All headline and per-pair statistics average "
+     "over the partial points only."),
+    ("f0 and Δf0 (perturbation readout)",
+     "f0 = dominant FFT peak of the mean-centred voltage window, "
+     "searched in 2–80 Hz.&nbsp; Δf0 = f0(stimulation window "
+     "1500–2500 ms) − f0(baseline window 500–1500 ms), per target; "
+     "the column averages over targets, then over the 9 episode "
+     "grid points [14].&nbsp; |Δf0| = same average of the absolute "
+     "per-target shifts",
+     "The signed column carries direction (rhythm sped up or "
+     "slowed down) and cancels when targets move opposite ways; "
+     "the |Δ| column carries typical size, direction-blind. "
+     "Together they show direction-consistency: |signed| ≈ |Δ| "
+     "means every target moved the same way."),
+    ("Damping proxy and Δdamping (perturbation readout)",
+     "Damping time = first lag τ at which the normalised "
+     "autocorrelation of the mean-centred voltage window falls "
+     "below 1/e (linearly interpolated; the window length if it "
+     "never does — right-censored; NaN if the window has zero "
+     "variance).&nbsp; Δdamping and |Δdamping| are formed exactly "
+     "as Δf0 and |Δf0| [12]",
+     "A decorrelation time: how long the trace keeps resembling "
+     "itself, in ms. Positive Δ = the trace decorrelates more "
+     "slowly during stimulation (longer memory); negative = "
+     "faster. It is a proxy measured on the trace, not a fitted "
+     "decay constant and not the brake parameter b itself [3][6] "
+     "— it can plateau when traces switch regime, so f0 [12] is "
+     "the cleaner of the two readouts."),
+    ("Perturbation protocol",
+     "One monoamine neuron at a time: +10 current units, "
+     "1500–2500 ms, after a 500–1500 ms baseline window, then "
+     "1000 ms recovery; bump input [5] on throughout. Episodes run "
+     "at 9 partial-band grid points × Δb [6].&nbsp; Targets = "
+     "postsynaptic partners of the perturbed neuron (nonzero W "
+     "edge); non-targets = every other simulated neuron.&nbsp; "
+     "Mean tone = average m_j [6] over targets during the "
+     "stimulation window, averaged over episodes",
+     "The Δb = 0 rows are the control: the same stimulation with "
+     "the modulation switched off must move nothing downstream. "
+     "Target vs non-target contrast is the specificity test — a "
+     "real b-modulation effect moves targets and leaves "
+     "non-targets put."),
+]
+
+
+def fn(*ns):
+    """Footnote marker(s) linking to codex entries, e.g. fn(6) -> [6]."""
+    return "".join(
+        f'<sup><a class="fn" href="#eq{n}" '
+        f'title="codex [{n}]: {CODEX[n - 1][0]}">[{n}]</a></sup>'
+        for n in ns)
+
+
 DASH_TEMPLATE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Phase 5 sim v6 — sweep + monoamine perturbation dashboard</title>
@@ -777,16 +960,25 @@ DASH_TEMPLATE = """<!DOCTYPE html>
  table.sortable th:hover{color:#DCDCAA}
  table.sortable th.asc::after{content:' \\25B2';font-size:9px}
  table.sortable th.desc::after{content:' \\25BC';font-size:9px}
+ a.fn{color:#C586C0;text-decoration:none;font-size:10px;font-weight:normal}
+ a.fn:hover{text-decoration:underline}
+ table.codex{width:100%}
+ table.codex td{text-align:left;vertical-align:top;line-height:1.45;
+        padding:6px 8px}
+ table.codex td:first-child{color:#C586C0;font-weight:bold;white-space:nowrap}
+ table.codex .eq{font-family:ui-monospace,Menlo,Consolas,monospace;
+        color:#DCDCAA;font-size:12px}
+ table.codex tr:target td{background:#2D2D30}
 </style></head><body>
 <h1>Phase 5 simulator v7 — v6 protocol on the instance-level dataset (127 neurons)</h1>
 <p class="sub">%%HEADER%%</p>
 <div class="panel"><h2 style="margin-top:2px">Parameters, network accounting &amp; definitions</h2>
 <p class="note">%%PARAMS%%</p></div>
-<div class="panel"><h2 style="margin-top:2px">Regime map — Spearman(S_post, coherence) per grid point (real W, Δb = 0)</h2>
+<div class="panel"><h2 style="margin-top:2px">Regime map — Spearman(S_post, coherence) per grid point (real W, Δb = 0)%%FN:9,11%%</h2>
 %%REGIME_TABLE%%
-<p class="note">Rows: coupling gain γ. Columns: input drive. Cell colour =
+<p class="note">Rows: coupling gain γ%%FN:4%%. Columns: input drive%%FN:5%%. Cell colour =
 regime of the real-W run at that point (see definitions above).</p></div>
-<div class="panel"><h2 style="margin-top:2px">Perturbation episodes — stimulating the monoamine neurons one by one</h2>
+<div class="panel"><h2 style="margin-top:2px">Perturbation episodes — stimulating the monoamine neurons one by one%%FN:6,14%%</h2>
 <p class="note">%%PERT_NOTE%%</p>
 %%PERT_TABLE%%
 <p class="note">Click a column header to sort; click again to reverse.</p></div>
@@ -802,7 +994,7 @@ regime of the real-W run at that point (see definitions above).</p></div>
   <canvas id="chart" height="380"></canvas>
   <canvas id="raster" height="190"></canvas>
   <p class="note" id="rasterinfo"></p>
-  <p class="note">Voltage traces (top) and spike raster (bottom) of the
+  <p class="note">Voltage traces%%FN:3%% (top) and spike raster (bottom) of the
   selected representative run, shared time axis. Dashed purple lines mark
   the run's event window (the FB5U pulse at 2000 ms on sweep runs; the
   monoamine stimulation window, 1500–2500 ms, on the episode run).
@@ -812,12 +1004,18 @@ regime of the real-W run at that point (see definitions above).</p></div>
   sorted by spike count; silent neurons are omitted.</p>
  </div>
 </div>
-<div class="panel"><h2 style="margin-top:2px">Reciprocal pairs — combined statistics</h2>
+<div class="panel"><h2 style="margin-top:2px">Reciprocal pairs — combined statistics%%FN:2,8%%</h2>
 <p class="note">%%PAIR_BASIS%%</p>
 %%PAIR_TABLE%%
 <p class="note">Click a column header to sort (rank columns sort best-first,
 value columns largest-first; click again to reverse). Pairs marked (silent)
 always stay at the bottom — they have no measurable coherence to sort by.</p></div>
+<div class="panel"><h2 style="margin-top:2px">Computational codex — the equations behind every number above</h2>
+<p class="note">Footnote markers [n] in the block and column headers jump to the
+entry that defines the quantity (hover shows its title). The chain runs
+data → neuron → coupling → input → modulation → readouts, in the order the
+numbers are produced.</p>
+%%CODEX%%</div>
 <script>
 const DATA = %%DATA%%;
 const cv = document.getElementById('chart'), cx = cv.getContext('2d');
@@ -898,7 +1096,7 @@ document.querySelectorAll('table.sortable').forEach(tbl=>{
   const headRow = tbl.querySelector('tr');
   const ths = headRow.querySelectorAll('th');
   ths.forEach((th, ci)=>{ th.title = 'click to sort';
-    th.addEventListener('click', ()=>{
+    th.addEventListener('click', ev=>{ if(ev.target.closest('a.fn')) return;
       const rows = Array.from(tbl.querySelectorAll('tr')).slice(1);
       if(!rows.length) return;
       const body = rows[0].parentNode;
@@ -974,12 +1172,15 @@ def build_dashboard(path, names, classes, provenance, params_text, headline,
     rt.append("</table>")
 
     # Perturbation summary table.
-    pt = ['<table class="sortable"><tr><th>perturbed neuron</th><th>Δb</th>'
-          '<th>mean target Δf0 (Hz)</th><th>mean target |Δf0| (Hz)</th>'
-          '<th>mean target Δdamping (ms)</th><th>mean target |Δdamping| (ms)</th>'
-          '<th>mean non-target Δf0 (Hz)</th>'
-          '<th>mean non-target Δdamping (ms)</th>'
-          '<th>mean tone in targets (stim window)</th></tr>']
+    pt = ['<table class="sortable"><tr><th>perturbed neuron</th>'
+          f'<th>Δb{fn(6)}</th>'
+          f'<th>mean target Δf0 (Hz){fn(12)}</th>'
+          f'<th>mean target |Δf0| (Hz){fn(12)}</th>'
+          f'<th>mean target Δdamping (ms){fn(13)}</th>'
+          f'<th>mean target |Δdamping| (ms){fn(13)}</th>'
+          f'<th>mean non-target Δf0 (Hz){fn(12, 14)}</th>'
+          f'<th>mean non-target Δdamping (ms){fn(13, 14)}</th>'
+          f'<th>mean tone in targets (stim window){fn(6)}</th></tr>']
     for r in pert_summary:
         pt.append(f'<tr><td>{r["perturbed"]}</td><td>{r["delta_b"]:g}</td>'
                   f'<td>{fmt(r["t_f0"], 2)}</td><td>{fmt(r["t_f0_abs"], 2)}</td>'
@@ -988,10 +1189,14 @@ def build_dashboard(path, names, classes, provenance, params_text, headline,
                   f'<td>{fmt(r["tone"], 2)}</td></tr>')
     pt.append('</table>')
 
-    qtab = [f'<table class="sortable"><tr><th>pair</th><th>S_post</th><th>S rank (of {n_pairs_total})</th>'
-            '<th>G</th><th>E_post</th><th>rate A (Hz)</th><th>rate B (Hz)</th>'
-            '<th>standout fraction</th>'
-            '<th>mean coherence rank</th><th>mean coherence</th></tr>']
+    qtab = [f'<table class="sortable"><tr><th>pair</th>'
+            f'<th>S_post{fn(2)}</th>'
+            f'<th>S rank (of {n_pairs_total}){fn(2)}</th>'
+            f'<th>G{fn(2)}</th><th>E_post{fn(2)}</th>'
+            f'<th>rate A (Hz){fn(7)}</th><th>rate B (Hz){fn(7)}</th>'
+            f'<th>standout fraction{fn(10)}</th>'
+            f'<th>mean coherence rank{fn(10)}</th>'
+            f'<th>mean coherence{fn(8)}</th></tr>']
     for r in pair_rows:
         silent = r["n_gated"] == 0
         style = ' class="silent" style="opacity:.45"' if silent else ''
@@ -1026,8 +1231,17 @@ def build_dashboard(path, names, classes, provenance, params_text, headline,
                     for i, n in enumerate(names)],
         "runs": runs_data,
     }
+    codex_rows = ['<table class="codex">']
+    for n, (title, eq, gloss) in enumerate(CODEX, 1):
+        codex_rows.append(
+            f'<tr id="eq{n}"><td>[{n}]</td>'
+            f'<td style="width:38%"><b>{title}</b><br>'
+            f'<span class="eq">{eq}</span></td>'
+            f'<td>{gloss}</td></tr>')
+    codex_rows.append('</table>')
+
     html = (DASH_TEMPLATE
-            .replace("%%HEADER%%", headline)
+            .replace("%%HEADER%%", headline + " " + fn(9, 12, 13))
             .replace("%%PARAMS%%", params_text)
             .replace("%%REGIME_TABLE%%", "\n".join(rt))
             .replace("%%PERT_NOTE%%", pert_note)
@@ -1038,7 +1252,11 @@ def build_dashboard(path, names, classes, provenance, params_text, headline,
             .replace("%%RUN_INFO%%", rep_runs[0]["info"] if rep_runs else "")
             .replace("%%PAIR_BASIS%%", pair_basis)
             .replace("%%PAIR_TABLE%%", "\n".join(qtab))
-            .replace("%%DATA%%", json.dumps(data)))
+            .replace("%%CODEX%%", "\n".join(codex_rows)))
+    html = re.sub(r"%%FN:([\d,]+)%%",
+                  lambda m: fn(*[int(x) for x in m.group(1).split(",")]),
+                  html)
+    html = html.replace("%%DATA%%", json.dumps(data))
     with open(path, "w") as f:
         f.write(html)
     return len(html.encode("utf-8"))
@@ -1524,7 +1742,8 @@ def main():
 
     params_text = (
         "Model: Izhikevich simple model, regular-spiking parameters for "
-        "every neuron (a=0.02, b=0.2 baseline, c=−65, d=8) — integrators "
+        "every neuron (a=0.02, b=0.2 baseline, c=−65, d=8)" + fn(3)
+        + " — integrators "
         "by design, so any resonance is loop-born. dt = 0.5 ms, "
         "two-half-step voltage update. NETWORK ACCOUNTING: the dataset "
         f"has {len(neurons)} neurons; {len(labelled)} carry a transmitter "
@@ -1535,7 +1754,8 @@ def main():
         f"(the DAN-named neurons and the unlabelled hDeltaA/B neurons: "
         f"{', '.join(excluded)}). Simulated: {len(names)} neurons, "
         f"{len(pair_recs)} of the {len(rp["pairs"])} reciprocal pairs. FAST COUPLING: "
-        "sign(transmitter of source) × |w| × gain γ; ACh +1, Glu −1 "
+        "sign(transmitter of source) × |w| × gain γ" + fn(4)
+        + "; ACh +1, Glu −1 "
         "(GluCl convention), GABA −1. Synapses: exponential current, "
         f"tau_syn = {TAU_SYN:g} ms. MONOAMINE → b MODULATION: dopamine / "
         "serotonin / octopamine neurons send NO fast coupling. Each "
@@ -1544,7 +1764,8 @@ def main():
         "presynaptic partners (partners = nonzero W edge; tone not "
         "weighted by |w|); each input spike adds "
         f"{TONE_Q:g}, so a steady 20 Hz total input rate gives "
-        "m_j = 1. Neuron j integrates with b_j = 0.2 + Δb·m_j at every "
+        "m_j = 1. Neuron j integrates with b_j = 0.2 + Δb·m_j" + fn(6)
+        + " at every "
         "step. Δb ∈ {0, 0.03, 0.06} is swept in the perturbation "
         "episodes; the main sweep runs at Δb = 0, where monoamine "
         "neurons are inert downstream (the built-in control). INPUT "
@@ -1554,7 +1775,7 @@ def main():
         "current units for 1000 ms (1500–2500 ms) after a 1000 ms "
         "baseline window (500–1500 ms), then 1000 ms recovery; episodes "
         "run on the v3 partial-band grid points crossed with Δb. "
-        "DAMPING PROXY: the first lag at which the normalised "
+        "DAMPING PROXY" + fn(13) + ": the first lag at which the normalised "
         "autocorrelation of the mean-centred voltage window falls "
         "below 1/e (window length if it never does; NaN if the window "
         "has zero variance). SWEEP: gain γ × drive, "
@@ -1563,18 +1784,21 @@ def main():
         "point. Protocol per sweep run: 3000 ms; 500 ms transient "
         "discarded; steady window 500–2000 ms for spectra and "
         "coherence; at 2000 ms one extra pulse (+15 units, 10 ms) to "
-        "FB5U. REGIME DEFINITIONS (from the real-W run at each point): "
+        "FB5U. REGIME DEFINITIONS" + fn(11)
+        + " (from the real-W run at each point): "
         "silent = mean steady-window rate across the network &lt; 1 Hz; "
         f"locked = mean peak pair coherence ≥ 0.98; otherwise partial. "
         f"Coherence spread = IQR of the {len(pair_recs)} pair "
         "coherences. W rebuilt from the instance-level 127-neuron run's "
-        "parsed_graph.json with the Phase 02 rule and verified against "
-        "the resonator-pairs file. S and P are readouts compared "
+        "parsed_graph.json with the Phase 02 rule" + fn(1)
+        + " and verified against "
+        "the resonator-pairs file. S" + fn(2) + " and P are readouts compared "
         "afterwards — they never enter the dynamics.")
 
     params_text += (
         " INPUT PROFILE (v7): the tonic drive reaches the eight "
-        "hDeltaH instances through a Gaussian bump over their true "
+        "hDeltaH instances through a Gaussian bump" + fn(5)
+        + " over their true "
         "column order C1..C8 (sigma 1.5 columns, centred between C4 "
         "and C5, peak-normalised; weights ~ [0.07, 0.26, 0.64, 1.00, "
         "1.00, 0.64, 0.26, 0.07], sum 3.94 vs 8 flat). The sweep's "
