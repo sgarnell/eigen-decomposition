@@ -42,6 +42,16 @@ points x DELTA_B x every monoamine neuron), readouts, shuffled
 control, regime definitions -- is v6 verbatim, so v6 remains the
 type-level comparison and v5 the flat-vector control of v6.
 
+Pairs-table fix (2026-12-09, Saul's screenshot): the combined
+pairs table used to rank all 481 pairs together, so the ~half of
+pairs whose neurons never fire -- whose coherence saturates at
+1.000 -- filled the top ranks and every standout fraction read
+0.00. Ranks and standout fractions are now computed per point over
+the pairs whose two neurons both fire at >= 1 Hz (the gated
+Spearman gate); pairs that never pass are marked (silent), show
+their firing rates, and carry no rank. The CSV gains rate_a_hz,
+rate_b_hz and n_points_ranked columns.
+
 Dashboard raster fix (2026-12-09, Saul's screenshot): the raster
 used to give all 127 neurons a row inside a fixed 190 px canvas
 (~1.3 px/row), so the labels collapsed into an unreadable stack and
@@ -927,12 +937,18 @@ def build_dashboard(path, names, classes, provenance, params_text, headline,
     pt.append('</table>')
 
     qtab = [f'<table><tr><th>pair</th><th>S_post</th><th>S rank (of {n_pairs_total})</th>'
-            '<th>G</th><th>E_post</th><th>standout fraction</th>'
+            '<th>G</th><th>E_post</th><th>rate A (Hz)</th><th>rate B (Hz)</th>'
+            '<th>standout fraction</th>'
             '<th>mean coherence rank</th><th>mean coherence</th></tr>']
     for r in pair_rows:
-        qtab.append(f'<tr><td>{r["pair"]}</td><td>{r["S_post"]:.3f}</td>'
+        silent = r["n_gated"] == 0
+        style = ' style="opacity:.45"' if silent else ''
+        label = r["pair"] + (' (silent)' if silent else '')
+        qtab.append(f'<tr{style}><td>{label}</td><td>{r["S_post"]:.3f}</td>'
                     f'<td>{r["S_rank"]}</td><td>{r["G"]:.3f}</td>'
                     f'<td>{r["E_post"]:.3f}</td>'
+                    f'<td>{fmt(r["rate_a"], 1)}</td>'
+                    f'<td>{fmt(r["rate_b"], 1)}</td>'
                     f'<td>{fmt(r["standout_fraction"], 2)}</td>'
                     f'<td>{fmt(r["mean_coh_rank"], 1)}</td>'
                     f'<td>{fmt(r["mean_coherence"], 3)}</td></tr>')
@@ -1142,24 +1158,48 @@ def main():
         mean_rho_real = mean_rho_shuf = float("nan")
     print(headline_sweep)
 
+    # Ranks are computed per basis point over the pairs whose two
+    # neurons BOTH fire at >= 1 Hz at that point (the same gate as
+    # the gated Spearman). Coherence between two quiet traces
+    # saturates at 1.000, so ranking silent pairs swamps the table:
+    # they get no rank at all and are marked silent in the outputs.
+    gated_masks, gated_ranks = {}, {}
+    for k in basis_keys:
+        gate_k = np.array([grid[k]["rates"][a] >= 1.0 and
+                           grid[k]["rates"][b] >= 1.0
+                           for (a, b) in pair_ij])
+        rk = np.full(len(pair_recs), np.nan)
+        if gate_k.sum():
+            rk[gate_k] = rankdata(-grid[k]["coh"][gate_k])
+        gated_masks[k], gated_ranks[k] = gate_k, rk
     pair_rows = []
     for pi, pr in enumerate(pair_recs):
-        ranks, cohs = [], []
+        i, j = pair_ij[pi]
+        ranks, cohs, rates_a, rates_b = [], [], [], []
         standout = 0
         for k in basis_keys:
-            rk = rankdata(-grid[k]["coh"])
-            ranks.append(rk[pi])
+            rates_a.append(grid[k]["rates"][i])
+            rates_b.append(grid[k]["rates"][j])
             cohs.append(grid[k]["coh"][pi])
-            if rk[pi] <= 5:
-                standout += 1
+            my_rank = gated_ranks[k][pi]
+            if math.isfinite(my_rank):
+                ranks.append(my_rank)
+                if my_rank <= 5:
+                    standout += 1
         pair_rows.append(dict(
             pair=pr["pair"], a=pr["a"], b=pr["b"], S_post=pr["S_post"],
             G=pr["G"], E_post=pr["E_post"], S_rank=pr["S_post_rank"],
-            standout_fraction=(standout / len(basis_keys)
-                               if basis_keys else float("nan")),
+            standout_fraction=(standout / len(ranks)
+                               if ranks else float("nan")),
             mean_coh_rank=float(np.mean(ranks)) if ranks else float("nan"),
-            mean_coherence=float(np.nanmean(cohs)) if cohs else float("nan")))
-    by_standout = sorted(pair_rows, key=lambda r: -r["standout_fraction"])
+            mean_coherence=float(np.nanmean(cohs)) if cohs else float("nan"),
+            rate_a=float(np.mean(rates_a)) if rates_a else float("nan"),
+            rate_b=float(np.mean(rates_b)) if rates_b else float("nan"),
+            n_gated=len(ranks)))
+    by_standout = sorted(
+        pair_rows,
+        key=lambda r: -(r["standout_fraction"]
+                        if math.isfinite(r["standout_fraction"]) else -1.0))
     print(f"per-pair basis: {basis_label}")
     print("top-5 pairs by standout fraction: " +
           ", ".join(f"{r['pair']} ({r['standout_fraction']:.2f}, "
@@ -1172,22 +1212,23 @@ def main():
     # reach the top 5 and every standout fraction is 0 — say so on the
     # outputs rather than letting the column look like a bug.
     standout_note = ""
-    if pair_rows and all(r["standout_fraction"] == 0.0 for r in pair_rows):
+    measurable = [r for r in pair_rows if r["n_gated"] > 0]
+    if measurable and all(r["standout_fraction"] == 0.0
+                          for r in measurable):
         tie_counts = []
         for k in basis_keys:
-            coh_k = grid[k]["coh"]
-            tie_counts.append(int(np.sum(coh_k == np.max(coh_k))))
+            coh_g = grid[k]["coh"][gated_masks[k]]
+            if len(coh_g):
+                tie_counts.append(int(np.sum(coh_g == np.max(coh_g))))
         tie_med = int(np.median(tie_counts)) if tie_counts else 0
         standout_note = (
-            f" Note on the standout column: every standout fraction is "
-            f"0.00 on this network — at a typical basis point {tie_med} "
-            f"of {len(pair_recs)} pairs tie at the maximum peak "
-            f"coherence (quiescent, drift-dominated pairs saturate the "
-            f"readout at 1.000), so tie-averaged ranks never reach the "
-            f"top 5. The mean-coherence and mean-rank columns carry "
-            f"the pair information here.")
-        print(f"standout fractions: all 0.00 — median tie block at max "
-              f"coherence is {tie_med} of {len(pair_recs)} pairs per "
+            f" Note on the standout column: every standout fraction "
+            f"is still 0.00 among the {len(measurable)} measurable "
+            f"pairs — at a typical basis point {tie_med} of them tie "
+            f"at the maximum coherence, so averaged ranks never "
+            f"reach the top 5.")
+        print(f"standout fractions: all 0.00 among measurable pairs — "
+              f"median tie block at max coherence is {tie_med} per "
               f"basis point (see the pairs-table note in the dashboard)")
 
     # ------------------------------------------------------------- episodes
@@ -1394,11 +1435,14 @@ def main():
     with open(pairs_path, "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["pair", "a", "b", "S_post", "G", "E_post", "S_rank",
+                    "rate_a_hz", "rate_b_hz", "n_points_ranked",
                     "standout_fraction", "mean_coh_rank", "mean_coherence",
                     "basis"])
         for r in pair_rows:
             w.writerow([r["pair"], r["a"], r["b"], f"{r['S_post']:.4f}",
                         f"{r['G']:.4f}", f"{r['E_post']:.4f}", r["S_rank"],
+                        fmt(r["rate_a"], 2), fmt(r["rate_b"], 2),
+                        r["n_gated"],
                         fmt(r["standout_fraction"], 3),
                         fmt(r["mean_coh_rank"], 2),
                         fmt(r["mean_coherence"], 4),
@@ -1501,9 +1545,17 @@ def main():
     nbytes = build_dashboard(
         html_path, names, classes, provenance, params_text,
         headline_sweep + pert_headline,
-        (f"Per-pair combined statistics are computed over {basis_label}. "
-         f"Standout fraction = fraction of those points where the pair "
-         f"ranks in the top 5 by coherence." + standout_note),
+        (f"Per-pair statistics are computed over {basis_label}. The "
+         f"rate columns are each neuron's mean firing rate over those "
+         f"points. A pair is ranked only at points where BOTH neurons "
+         f"fire at 1 Hz or more: 'mean coherence rank' is its average "
+         f"position when the firing pairs at each point are ordered "
+         f"by coherence (1 = highest), and 'standout fraction' is the "
+         f"share of its ranked points where it placed in the top 5. "
+         f"Pairs whose neurons never both fire are marked (silent) "
+         f"and get no rank — coherence between two quiet traces "
+         f"reads 1.000 without any synchrony, so ranking them would "
+         f"swamp the table." + standout_note),
         pair_rows, grid, rep_runs, pair_rows[:5], pert_note, pert_summary,
         len(rp["pairs"]))
     print(f"wrote {html_path} ({nbytes} bytes)")
