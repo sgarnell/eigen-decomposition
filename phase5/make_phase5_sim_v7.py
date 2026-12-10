@@ -76,7 +76,11 @@ b_eff, rate gate, coherence, Spearman, ranks, regimes, f0,
 damping, protocol), numbered, with footnote markers [n] in the
 block and column headers jumping to the defining entry. Rendering
 only; no numbers change. Keep CODEX in step with the definitions
-it documents.
+it documents. Same day, Saul's follow-up: codex equations are
+typeset (MathML, one equation per line in the left cell, gloss
+unchanged on the right), and the pairs table's columns are
+colour-coded (VS Code palette) header-to-cells so a column can be
+followed while scrolling, instead of a frozen header.
 
 --- the v6 header, retained for provenance ---
 Phase 5 simulator v6 — v5 with a vector bump input (hDeltaH).
@@ -761,30 +765,68 @@ CLASS_LABEL = {"acetylcholine": "acetylcholine (ACh, +)",
 # (Saul's request, 2026-12-10): every equation behind the displayed
 # numbers, numbered, with footnote markers [n] in the block and
 # column headers jumping to the defining entry. Entries are
-# (short title, equation HTML, gloss HTML); fn(*ns) renders markers.
+# (short title, [equation MathML, one per line], gloss HTML);
+# fn(*ns) renders markers.
 # Keep this in step with the code: if a definition changes, its
 # codex entry changes with it.
 CODEX = [
     ("Unified weight w (Phase 02)",
-     "w = s·tanh(α·ln(post_z / (pre_z + ε))),&nbsp; "
-     "s = (pre_z + post_z)/2,&nbsp; α = 1, ε = 0.1",
+     ["<math><mrow><mi>w</mi><mo>=</mo><mi>s</mi><mo>·</mo>"
+      "<mi>tanh</mi><mo>(</mo><mi>α</mi><mo>·</mo><mi>ln</mi>"
+      "<mfrac><msub><mtext>post</mtext><mi>z</mi></msub>"
+      "<mrow><msub><mtext>pre</mtext><mi>z</mi></msub><mo>+</mo>"
+      "<mi>ε</mi></mrow></mfrac><mo>)</mo></mrow></math>",
+      "<math><mrow><mi>s</mi><mo>=</mo><mfrac><mrow>"
+      "<msub><mtext>pre</mtext><mi>z</mi></msub><mo>+</mo>"
+      "<msub><mtext>post</mtext><mi>z</mi></msub></mrow><mn>2</mn>"
+      "</mfrac></mrow></math>",
+      "<math><mrow><mi>α</mi><mo>=</mo><mn>1</mn><mo>,</mo>"
+      "<mtext>&nbsp;&nbsp;</mtext><mi>ε</mi><mo>=</mo><mn>0.1</mn>"
+      "</mrow></math>"],
      "One signed number per directed connection, built from the two "
      "FlyBrainLab prominence scores (pre_z, post_z). The sign says "
      "which side's z is larger — pre- vs post-dominance — NOT "
      "excitation vs inhibition. |w| feeds the coupling [4] and "
      "G [2]."),
     ("Resonator score S_post",
-     "G = √(|w_ab|·|w_ba|),&nbsp; "
-     "E_post = √(post_z(a→b)·post_z(b→a)),&nbsp; S_post = G·E_post",
+     ["<math><mrow><mi>G</mi><mo>=</mo><msqrt><mrow><mo>|</mo>"
+      "<msub><mi>w</mi><mtext>ab</mtext></msub><mo>|</mo><mo>·</mo>"
+      "<mo>|</mo><msub><mi>w</mi><mtext>ba</mtext></msub><mo>|</mo>"
+      "</mrow></msqrt></mrow></math>",
+      "<math><mrow><msub><mi>E</mi><mtext>post</mtext></msub><mo>=</mo>"
+      "<msqrt><mrow><msub><mtext>post</mtext><mi>z</mi></msub>"
+      "<mo>(</mo><mi>a</mi><mo>→</mo><mi>b</mi><mo>)</mo><mo>·</mo>"
+      "<msub><mtext>post</mtext><mi>z</mi></msub>"
+      "<mo>(</mo><mi>b</mi><mo>→</mo><mi>a</mi><mo>)</mo>"
+      "</mrow></msqrt></mrow></math>",
+      "<math><mrow><msub><mi>S</mi><mtext>post</mtext></msub><mo>=</mo>"
+      "<mi>G</mi><mo>·</mo><msub><mi>E</mi><mtext>post</mtext></msub>"
+      "</mrow></math>"],
      "Defined only for reciprocal pairs (a→b and b→a both present). "
      "S rank is the pair's position when all 481 reciprocal pairs "
      "are ordered by S_post (1 = highest). S is the hypothesis "
      "under test: it never enters the dynamics and is only compared "
      "against the simulated coherence afterwards [9]."),
     ("Neuron equations (Izhikevich, regular-spiking)",
-     "dv/dt = 0.04v² + 5v + 140 − u + I,&nbsp; du/dt = a(bv − u);"
-     "&nbsp; if v ≥ 30: v ← c, u ← u + d.&nbsp; "
-     "a = 0.02, b = 0.2, c = −65, d = 8 for every neuron; dt = 0.5 ms",
+     ["<math><mrow><mfrac><mrow><mi>d</mi><mi>v</mi></mrow>"
+      "<mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>=</mo>"
+      "<mn>0.04</mn><msup><mi>v</mi><mn>2</mn></msup><mo>+</mo>"
+      "<mn>5</mn><mi>v</mi><mo>+</mo><mn>140</mn><mo>−</mo><mi>u</mi>"
+      "<mo>+</mo><mi>I</mi></mrow></math>",
+      "<math><mrow><mfrac><mrow><mi>d</mi><mi>u</mi></mrow>"
+      "<mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>=</mo>"
+      "<mi>a</mi><mo>(</mo><mi>b</mi><mi>v</mi><mo>−</mo><mi>u</mi>"
+      "<mo>)</mo></mrow></math>",
+      "<math><mrow><mi>v</mi><mo>≥</mo><mn>30</mn><mo>⇒</mo>"
+      "<mi>v</mi><mo>←</mo><mi>c</mi><mo>,</mo>"
+      "<mtext>&nbsp;&nbsp;</mtext><mi>u</mi><mo>←</mo><mi>u</mi>"
+      "<mo>+</mo><mi>d</mi></mrow></math>",
+      "<math><mrow><mi>a</mi><mo>=</mo><mn>0.02</mn><mo>,</mo>"
+      "<mtext>&nbsp;</mtext><mi>b</mi><mo>=</mo><mn>0.2</mn><mo>,</mo>"
+      "<mtext>&nbsp;</mtext><mi>c</mi><mo>=</mo><mo>−</mo><mn>65</mn>"
+      "<mo>,</mo><mtext>&nbsp;</mtext><mi>d</mi><mo>=</mo><mn>8</mn>"
+      "<mo>;</mo><mtext>&nbsp;&nbsp;dt&nbsp;=&nbsp;0.5&nbsp;ms</mtext>"
+      "</mrow></math>"],
      "v is voltage, u the recovery variable (the brake: u is pulled "
      "toward b·v and subtracts from v's growth). Regular-spiking "
      "parameters make every neuron an integrator by design — no "
@@ -792,11 +834,28 @@ CODEX = [
      "I is the total input current: bump drive [5] plus synaptic "
      "current [4]."),
     ("Fast coupling",
-     "C[to, from] = sign(transmitter of source)·|w|&nbsp; "
-     "(ACh +1, Glu −1, GABA −1, monoamine 0); each presynaptic "
-     "spike adds γ·C to the target's synaptic current, which then "
-     "decays exponentially, τ_syn = 5 ms.&nbsp; "
-     "γ ∈ {10, 20, 30, 60, 100} (sweep axis)",
+     ["<math><mrow><mi>C</mi><mo>[</mo><mtext>to,&nbsp;from</mtext>"
+      "<mo>]</mo><mo>=</mo>"
+      "<mtext>sign(transmitter&nbsp;of&nbsp;source)</mtext><mo>·</mo>"
+      "<mo>|</mo><mi>w</mi><mo>|</mo></mrow></math>",
+      "<math><mrow><mtext>ACh&nbsp;</mtext><mo>+</mo><mn>1</mn><mo>,</mo>"
+      "<mtext>&nbsp;Glu&nbsp;</mtext><mo>−</mo><mn>1</mn><mo>,</mo>"
+      "<mtext>&nbsp;GABA&nbsp;</mtext><mo>−</mo><mn>1</mn><mo>,</mo>"
+      "<mtext>&nbsp;monoamine&nbsp;</mtext><mn>0</mn></mrow></math>",
+      "<math><mrow><mtext>spike:&nbsp;</mtext>"
+      "<msub><mi>I</mi><mtext>syn</mtext></msub><mo>+=</mo><mi>γ</mi>"
+      "<mo>·</mo><mi>C</mi><mo>[</mo><mtext>to,&nbsp;from</mtext>"
+      "<mo>]</mo><mo>,</mo>"
+      "<mtext>&nbsp;decay&nbsp;</mtext>"
+      "<msup><mi>e</mi><mrow><mo>−</mo><mi>t</mi><mo>/</mo>"
+      "<msub><mi>τ</mi><mtext>syn</mtext></msub></mrow></msup>"
+      "<mo>,</mo><mtext>&nbsp;</mtext>"
+      "<msub><mi>τ</mi><mtext>syn</mtext></msub><mo>=</mo><mn>5</mn>"
+      "<mtext>&nbsp;ms</mtext></mrow></math>",
+      "<math><mrow><mi>γ</mi><mo>∈</mo><mo>{</mo><mn>10</mn><mo>,</mo>"
+      "<mn>20</mn><mo>,</mo><mn>30</mn><mo>,</mo><mn>60</mn><mo>,</mo>"
+      "<mn>100</mn><mo>}</mo><mtext>&nbsp;(sweep&nbsp;axis)</mtext>"
+      "</mrow></math>"],
      "The sign of a synapse comes from the source's transmitter "
      "class, never from the sign of w [1]. γ converts the "
      "dimensionless w into current units; it is declared and swept "
@@ -804,11 +863,24 @@ CODEX = [
      "scale. Monoamine neurons have no fast coupling at all — "
      "they act through [6]."),
     ("Bump input (tonic drive)",
-     "I_i = drive · exp(−(col_i − centre)²/(2σ²)), peak-normalised,"
-     "&nbsp; σ = 1.5 columns, centre between C4 and C5; weights "
-     "[0.07, 0.26, 0.64, 1.00, 1.00, 0.64, 0.26, 0.07] over the "
-     "hDeltaH instances C1–C8.&nbsp; drive ∈ {2, 4, 6, 10, 16} "
-     "(sweep axis)",
+     ["<math><mrow><msub><mi>I</mi><mi>i</mi></msub><mo>=</mo>"
+      "<mtext>drive</mtext><mo>·</mo>"
+      "<mfrac><mrow><mi>exp</mi><mo>(</mo><mo>−</mo>"
+      "<msup><mrow><mo>(</mo><msub><mtext>col</mtext><mi>i</mi></msub>"
+      "<mo>−</mo><mtext>centre</mtext><mo>)</mo></mrow><mn>2</mn></msup>"
+      "<mo>/</mo><mo>(</mo><mn>2</mn><msup><mi>σ</mi><mn>2</mn></msup>"
+      "<mo>)</mo><mo>)</mo></mrow><mtext>peak</mtext></mfrac>"
+      "</mrow></math>",
+      "<math><mrow><mi>σ</mi><mo>=</mo><mn>1.5</mn>"
+      "<mtext>&nbsp;columns;&nbsp;centre&nbsp;between&nbsp;C4&nbsp;"
+      "and&nbsp;C5</mtext></mrow></math>",
+      "<math><mrow><mtext>weights&nbsp;[0.07,&nbsp;0.26,&nbsp;0.64,"
+      "&nbsp;1.00,&nbsp;1.00,&nbsp;0.64,&nbsp;0.26,&nbsp;0.07]"
+      "&nbsp;over&nbsp;C1–C8</mtext></mrow></math>",
+      "<math><mrow><mtext>drive</mtext><mo>∈</mo><mo>{</mo><mn>2</mn>"
+      "<mo>,</mo><mn>4</mn><mo>,</mo><mn>6</mn><mo>,</mo><mn>10</mn>"
+      "<mo>,</mo><mn>16</mn><mo>}</mo>"
+      "<mtext>&nbsp;(peak&nbsp;current)</mtext></mrow></math>"],
      "Constant current into the eight hDeltaH neurons for the whole "
      "run, shaped as a Gaussian bump over their true column order. "
      "The sweep's drive value is the PEAK current (an isolated "
@@ -816,11 +888,22 @@ CODEX = [
      "bump centre). One fixed bump position; no other neuron "
      "receives tonic drive."),
     ("Monoamine tone and b modulation",
-     "m_j = leaky integral (τ_m = 250 ms) of the spike train of "
-     "j's monoaminergic presynaptic partners, +0.2 per input spike "
-     "(unweighted by |w|; partner = nonzero W edge), so a steady "
-     "20 Hz total input rate gives m_j = 1.&nbsp; "
-     "b_j = b₀ + Δb·m_j,&nbsp; b₀ = 0.2, Δb ∈ {0, 0.03, 0.06}",
+     ["<math><mrow><msub><mi>m</mi><mi>j</mi></msub><mo>:</mo>"
+      "<mtext>&nbsp;leaky&nbsp;integral,&nbsp;</mtext>"
+      "<msub><mi>τ</mi><mi>m</mi></msub><mo>=</mo><mn>250</mn>"
+      "<mtext>&nbsp;ms,&nbsp;</mtext><mo>+</mo><mn>0.2</mn>"
+      "<mtext>&nbsp;per&nbsp;monoaminergic&nbsp;input&nbsp;spike</mtext>"
+      "</mrow></math>",
+      "<math><mrow><mtext>steady&nbsp;20&nbsp;Hz&nbsp;input</mtext>"
+      "<mo>⇒</mo><msub><mi>m</mi><mi>j</mi></msub><mo>=</mo><mn>1</mn>"
+      "</mrow></math>",
+      "<math><mrow><msub><mi>b</mi><mi>j</mi></msub><mo>=</mo>"
+      "<msub><mi>b</mi><mn>0</mn></msub><mo>+</mo><mi>Δ</mi><mi>b</mi>"
+      "<mo>·</mo><msub><mi>m</mi><mi>j</mi></msub></mrow></math>",
+      "<math><mrow><msub><mi>b</mi><mn>0</mn></msub><mo>=</mo>"
+      "<mn>0.2</mn><mo>,</mo><mtext>&nbsp;&nbsp;</mtext>"
+      "<mi>Δ</mi><mi>b</mi><mo>∈</mo><mo>{</mo><mn>0</mn><mo>,</mo>"
+      "<mn>0.03</mn><mo>,</mo><mn>0.06</mn><mo>}</mo></mrow></math>"],
      "The declared monoamine convention: dopamine / serotonin / "
      "octopamine neurons send no fast current [4]; instead their "
      "activity builds a slow tone in each target that re-tunes "
@@ -829,19 +912,42 @@ CODEX = [
      "prediction being read out: f0 [12] and damping [13] move "
      "together while the tone is up."),
     ("Firing rate and the activity gate",
-     "rate = spikes in window / window length (Hz); steady window "
-     "500–2000 ms.&nbsp; A pair is ranked at a grid point only if "
-     "BOTH neurons fire at ≥ 1 Hz there",
+     ["<math><mrow><mtext>rate</mtext><mo>=</mo>"
+      "<mfrac><mtext>spikes&nbsp;in&nbsp;window</mtext>"
+      "<mtext>window&nbsp;length</mtext></mfrac>"
+      "<mtext>&nbsp;(Hz);&nbsp;steady&nbsp;window&nbsp;"
+      "500–2000&nbsp;ms</mtext></mrow></math>",
+      "<math><mrow><mtext>gate:&nbsp;</mtext>"
+      "<msub><mtext>rate</mtext><mi>A</mi></msub><mo>≥</mo><mn>1</mn>"
+      "<mtext>&nbsp;Hz&nbsp;and&nbsp;</mtext>"
+      "<msub><mtext>rate</mtext><mi>B</mi></msub><mo>≥</mo><mn>1</mn>"
+      "<mtext>&nbsp;Hz</mtext></mrow></math>"],
      "Rate A / rate B are each neuron's mean rate over the partial "
      "grid points [11]. The gate exists because coherence [8] "
      "between two quiet traces reads ≈ 1.000 without any synchrony "
      "— pairs that never pass are marked (silent) and get no rank."),
     ("Coherence (per pair)",
-     "Magnitude-squared Welch coherence of the two neurons' "
-     "steady-window (500–2000 ms) voltage traces — 512-sample "
-     "(256 ms) Hann segments, 50% overlap; the pair's number is "
-     "the peak over the 2–80 Hz band.&nbsp; Mean coherence = "
-     "average over the partial grid points [11]",
+     ["<math><mrow><msub><mi>C</mi><mtext>xy</mtext></msub>"
+      "<mo>(</mo><mi>f</mi><mo>)</mo><mo>=</mo>"
+      "<mfrac><msup><mrow><mo>|</mo>"
+      "<msub><mi>P</mi><mtext>xy</mtext></msub><mo>(</mo><mi>f</mi>"
+      "<mo>)</mo><mo>|</mo></mrow><mn>2</mn></msup>"
+      "<mrow><msub><mi>P</mi><mtext>xx</mtext></msub><mo>(</mo>"
+      "<mi>f</mi><mo>)</mo><mo>·</mo>"
+      "<msub><mi>P</mi><mtext>yy</mtext></msub><mo>(</mo><mi>f</mi>"
+      "<mo>)</mo></mrow></mfrac>"
+      "<mtext>&nbsp;(Welch)</mtext></mrow></math>",
+      "<math><mrow><mtext>pair&nbsp;value</mtext><mo>=</mo>"
+      "<munder><mi>max</mi><mrow><mn>2</mn><mo>≤</mo><mi>f</mi>"
+      "<mo>≤</mo><mn>80</mn><mtext>&nbsp;Hz</mtext></mrow></munder>"
+      "<msub><mi>C</mi><mtext>xy</mtext></msub><mo>(</mo><mi>f</mi>"
+      "<mo>)</mo></mrow></math>",
+      "<math><mrow><mtext>512-sample&nbsp;(256&nbsp;ms)&nbsp;Hann"
+      "&nbsp;segments,&nbsp;50%&nbsp;overlap,&nbsp;steady&nbsp;"
+      "window</mtext></mrow></math>",
+      "<math><mrow><mtext>mean&nbsp;coherence</mtext><mo>=</mo>"
+      "<mtext>average&nbsp;over&nbsp;partial&nbsp;points&nbsp;[11]"
+      "</mtext></mrow></math>"],
      "Coherence measures phase-consistency — how reliably the two "
      "traces move together at some frequency. It tests "
      "togetherness, not loop structure: a reciprocal resonator, "
@@ -849,70 +955,118 @@ CODEX = [
      "which is why the shuffled control [9] and the perturbation "
      "readouts [12][13] carry the discriminating weight."),
     ("Spearman ρ and the shuffled control",
-     "ρ = Pearson correlation of the ranks of S_post [2] and "
-     "coherence [8] across pairs at one grid point (ties share "
-     "averaged ranks); headline = mean ρ over the partial points "
-     "[11]; gated ρ restricts to pairs passing the activity "
-     "gate [7].&nbsp; Control: identical protocol with the "
-     "off-diagonal coupling values permuted (seed 7)",
+     ["<math><mrow><mi>ρ</mi><mo>=</mo><mi>corr</mi><mo>(</mo>"
+      "<mi>rank</mi><mo>(</mo>"
+      "<msub><mi>S</mi><mtext>post</mtext></msub><mo>)</mo><mo>,</mo>"
+      "<mi>rank</mi><mo>(</mo><mtext>coherence</mtext><mo>)</mo>"
+      "<mo>)</mo><mtext>&nbsp;per&nbsp;grid&nbsp;point</mtext>"
+      "</mrow></math>",
+      "<math><mrow><mtext>headline</mtext><mo>=</mo>"
+      "<mtext>mean&nbsp;</mtext><mi>ρ</mi>"
+      "<mtext>&nbsp;over&nbsp;partial&nbsp;points&nbsp;[11];"
+      "&nbsp;gated&nbsp;</mtext><mi>ρ</mi>"
+      "<mtext>:&nbsp;pairs&nbsp;passing&nbsp;gate&nbsp;[7]</mtext>"
+      "</mrow></math>",
+      "<math><mrow><mtext>control:&nbsp;off-diagonal&nbsp;</mtext>"
+      "<mi>C</mi><mtext>&nbsp;values&nbsp;permuted&nbsp;(seed&nbsp;7)"
+      "</mtext></mrow></math>"],
      "This is the test of S: if S nominates real resonators, "
      "high-S pairs should cohere more than low-S pairs, and more "
      "than the same pairs do under shuffled wiring. The regime "
      "map shows raw ρ per grid point (real W); the headline "
      "reports raw and gated means, real vs shuffled."),
     ("Coherence rank and standout fraction",
-     "At each partial point [11], the firing pairs [7] are ordered "
-     "by coherence [8], 1 = highest, ties sharing averaged ranks.&nbsp; "
-     "Mean coherence rank = the pair's average position over the "
-     "points where it was ranked; standout fraction = share of "
-     "its ranked points where it placed in the top 5",
+     ["<math><mrow><mtext>rank:&nbsp;firing&nbsp;pairs&nbsp;ordered"
+      "&nbsp;by&nbsp;coherence,&nbsp;1&nbsp;=&nbsp;highest,&nbsp;"
+      "ties&nbsp;averaged</mtext></mrow></math>",
+      "<math><mrow><mtext>mean&nbsp;coherence&nbsp;rank</mtext>"
+      "<mo>=</mo><mtext>mean&nbsp;position&nbsp;over&nbsp;ranked"
+      "&nbsp;points</mtext></mrow></math>",
+      "<math><mrow><mtext>standout&nbsp;fraction</mtext><mo>=</mo>"
+      "<mfrac><mtext>ranked&nbsp;points&nbsp;in&nbsp;top&nbsp;5</mtext>"
+      "<mtext>ranked&nbsp;points</mtext></mfrac></mrow></math>"],
      "Where the pair actually sits in the coherence queue, as "
      "opposed to where S predicted it would sit [2]. A standout "
      "fraction of 0.36 means the pair made the coherence top 5 at "
      "36% of the points where it could be ranked."),
     ("Regimes (per grid point)",
-     "silent: mean steady-window rate across the network &lt; 1 Hz;"
-     "&nbsp; locked: mean peak pair coherence [8] ≥ 0.98;"
-     "&nbsp; otherwise partial.&nbsp; Classified from the real-W run",
+     ["<math><mrow><mtext>silent:&nbsp;mean&nbsp;rate</mtext>"
+      "<mo>&lt;</mo><mn>1</mn><mtext>&nbsp;Hz</mtext></mrow></math>",
+      "<math><mrow><mtext>locked:&nbsp;mean&nbsp;peak&nbsp;coherence"
+      "</mtext><mo>≥</mo><mn>0.98</mn></mrow></math>",
+      "<math><mrow><mtext>else&nbsp;partial&nbsp;(from&nbsp;the"
+      "&nbsp;real-W&nbsp;run)</mtext></mrow></math>"],
      "Only partial points can discriminate S [9]: in silent points "
      "nothing fires, in locked points everything coheres with "
      "everything. All headline and per-pair statistics average "
      "over the partial points only."),
     ("f0 and Δf0 (perturbation readout)",
-     "f0 = dominant FFT peak of the mean-centred voltage window, "
-     "searched in 2–80 Hz.&nbsp; Δf0 = f0(stimulation window "
-     "1500–2500 ms) − f0(baseline window 500–1500 ms), per target; "
-     "the column averages over targets, then over the 9 episode "
-     "grid points [14].&nbsp; |Δf0| = same average of the absolute "
-     "per-target shifts",
+     ["<math><mrow><msub><mi>f</mi><mn>0</mn></msub><mo>=</mo>"
+      "<mi>argmax</mi><mtext>&nbsp;FFT&nbsp;peak,&nbsp;mean-centred"
+      "&nbsp;window,&nbsp;2–80&nbsp;Hz</mtext></mrow></math>",
+      "<math><mrow><mi>Δ</mi><msub><mi>f</mi><mn>0</mn></msub>"
+      "<mo>=</mo><msub><mi>f</mi><mn>0</mn></msub>"
+      "<mtext>(stim&nbsp;1500–2500&nbsp;ms)</mtext><mo>−</mo>"
+      "<msub><mi>f</mi><mn>0</mn></msub>"
+      "<mtext>(baseline&nbsp;500–1500&nbsp;ms)</mtext>"
+      "</mrow></math>",
+      "<math><mrow><mtext>column</mtext><mo>=</mo>"
+      "<mtext>mean&nbsp;over&nbsp;targets,&nbsp;then&nbsp;9&nbsp;"
+      "grid&nbsp;points&nbsp;[14]</mtext></mrow></math>",
+      "<math><mrow><mo>|</mo><mi>Δ</mi>"
+      "<msub><mi>f</mi><mn>0</mn></msub><mo>|</mo><mo>=</mo>"
+      "<mtext>mean&nbsp;of&nbsp;|per-target&nbsp;</mtext>"
+      "<mi>Δ</mi><msub><mi>f</mi><mn>0</mn></msub><mo>|</mo>"
+      "</mrow></math>"],
      "The signed column carries direction (rhythm sped up or "
      "slowed down) and cancels when targets move opposite ways; "
      "the |Δ| column carries typical size, direction-blind. "
      "Together they show direction-consistency: |signed| ≈ |Δ| "
      "means every target moved the same way."),
     ("Damping proxy and Δdamping (perturbation readout)",
-     "Damping time = first lag τ at which the normalised "
-     "autocorrelation of the mean-centred voltage window falls "
-     "below 1/e (linearly interpolated; the window length if it "
-     "never does — right-censored; NaN if the window has zero "
-     "variance).&nbsp; Δdamping and |Δdamping| are formed exactly "
-     "as Δf0 and |Δf0| [12]",
-     "A decorrelation time: how long the trace keeps resembling "
-     "itself, in ms. Positive Δ = the trace decorrelates more "
-     "slowly during stimulation (longer memory); negative = "
-     "faster. It is a proxy measured on the trace, not a fitted "
-     "decay constant and not the brake parameter b itself [3][6] "
-     "— it can plateau when traces switch regime, so f0 [12] is "
-     "the cleaner of the two readouts."),
+     ["<math><mrow><msub><mi>τ</mi><mtext>damp</mtext></msub>"
+      "<mo>=</mo><mtext>first&nbsp;lag&nbsp;</mtext><mi>τ</mi>"
+      "<mtext>&nbsp;with&nbsp;</mtext>"
+      "<mfrac><mrow><mi>R</mi><mo>(</mo><mi>τ</mi><mo>)</mo></mrow>"
+      "<mrow><mi>R</mi><mo>(</mo><mn>0</mn><mo>)</mo></mrow></mfrac>"
+      "<mo>&lt;</mo><mfrac><mn>1</mn><mi>e</mi></mfrac>"
+      "</mrow></math>",
+      "<math><mrow><mi>Δ</mi><mtext>damping</mtext><mo>,</mo>"
+      "<mtext>&nbsp;</mtext><mo>|</mo><mi>Δ</mi>"
+      "<mtext>damping</mtext><mo>|</mo>"
+      "<mtext>&nbsp;formed&nbsp;exactly&nbsp;as&nbsp;in&nbsp;[12]"
+      "</mtext></mrow></math>"],
+     "R(τ) is the window's autocorrelation at lag τ, so the "
+     "damping time is a decorrelation time: how long the trace "
+     "keeps resembling itself, in ms (linearly interpolated; "
+     "right-censored at the window length if R never falls below "
+     "1/e; NaN for a zero-variance window). Positive Δ = the "
+     "trace decorrelates more slowly during stimulation (longer "
+     "memory); negative = faster. It is a proxy measured on the "
+     "trace, not a fitted decay constant and not the brake "
+     "parameter b itself [3][6] — it can plateau when traces "
+     "switch regime, so f0 [12] is the cleaner of the two "
+     "readouts."),
     ("Perturbation protocol",
-     "One monoamine neuron at a time: +10 current units, "
-     "1500–2500 ms, after a 500–1500 ms baseline window, then "
-     "1000 ms recovery; bump input [5] on throughout. Episodes run "
-     "at 9 partial-band grid points × Δb [6].&nbsp; Targets = "
-     "postsynaptic partners of the perturbed neuron (nonzero W "
-     "edge); non-targets = every other simulated neuron.&nbsp; "
-     "Mean tone = average m_j [6] over targets during the "
-     "stimulation window, averaged over episodes",
+     ["<math><mrow><mtext>stimulate&nbsp;one&nbsp;monoamine&nbsp;"
+      "neuron:&nbsp;</mtext><mo>+</mo><mn>10</mn>"
+      "<mtext>&nbsp;units,&nbsp;1500–2500&nbsp;ms</mtext>"
+      "</mrow></math>",
+      "<math><mrow><mtext>baseline&nbsp;500–1500&nbsp;ms;"
+      "&nbsp;recovery&nbsp;1000&nbsp;ms;&nbsp;bump&nbsp;[5]&nbsp;"
+      "on&nbsp;throughout</mtext></mrow></math>",
+      "<math><mrow><mn>9</mn><mtext>&nbsp;grid&nbsp;points&nbsp;"
+      "</mtext><mo>×</mo><mtext>&nbsp;</mtext><mi>Δ</mi><mi>b</mi>"
+      "<mtext>&nbsp;[6]</mtext></mrow></math>",
+      "<math><mrow><mtext>targets:&nbsp;nonzero&nbsp;</mtext>"
+      "<mi>W</mi><mtext>&nbsp;edge&nbsp;from&nbsp;perturbed;"
+      "&nbsp;non-targets:&nbsp;all&nbsp;others</mtext>"
+      "</mrow></math>",
+      "<math><mrow><mtext>mean&nbsp;tone</mtext><mo>=</mo>"
+      "<mtext>mean&nbsp;</mtext><msub><mi>m</mi><mi>j</mi></msub>"
+      "<mtext>&nbsp;over&nbsp;targets&nbsp;(stim&nbsp;window),"
+      "&nbsp;averaged&nbsp;over&nbsp;episodes</mtext>"
+      "</mrow></math>"],
      "The Δb = 0 rows are the control: the same stimulation with "
      "the modulation switched off must move nothing downstream. "
      "Target vs non-target contrast is the specificity test — a "
@@ -966,9 +1120,22 @@ DASH_TEMPLATE = """<!DOCTYPE html>
  table.codex td{text-align:left;vertical-align:top;line-height:1.45;
         padding:6px 8px}
  table.codex td:first-child{color:#C586C0;font-weight:bold;white-space:nowrap}
- table.codex .eq{font-family:ui-monospace,Menlo,Consolas,monospace;
-        color:#DCDCAA;font-size:12px}
+ table.codex .eqline{margin:3px 0;overflow-x:auto}
+ table.codex .eqline:first-of-type{margin-top:6px}
+ table.codex .eqline math{color:#DCDCAA;font-size:15px}
  table.codex tr:target td{background:#2D2D30}
+ /* pairs-table column colours (Saul, 2026-12-10): follow the colour
+    down the table while scrolling instead of a frozen header.
+    VS Code Dark+ palette, vivid; header and cells share the colour. */
+ table.pairs td:nth-child(2),table.pairs th:nth-child(2){color:#FF00FF}
+ table.pairs td:nth-child(3),table.pairs th:nth-child(3){color:#00FFFF}
+ table.pairs td:nth-child(4),table.pairs th:nth-child(4){color:#FFD700}
+ table.pairs td:nth-child(5),table.pairs th:nth-child(5){color:#4EC9B0}
+ table.pairs td:nth-child(6),table.pairs th:nth-child(6){color:#CE9178}
+ table.pairs td:nth-child(7),table.pairs th:nth-child(7){color:#B5CEA8}
+ table.pairs td:nth-child(8),table.pairs th:nth-child(8){color:#FF8000}
+ table.pairs td:nth-child(9),table.pairs th:nth-child(9){color:#569CD6}
+ table.pairs td:nth-child(10),table.pairs th:nth-child(10){color:#F44747}
 </style></head><body>
 <h1>Phase 5 simulator v7 — v6 protocol on the instance-level dataset (127 neurons)</h1>
 <p class="sub">%%HEADER%%</p>
@@ -1008,8 +1175,10 @@ regime of the real-W run at that point (see definitions above).</p></div>
 <p class="note">%%PAIR_BASIS%%</p>
 %%PAIR_TABLE%%
 <p class="note">Click a column header to sort (rank columns sort best-first,
-value columns largest-first; click again to reverse). Pairs marked (silent)
-always stay at the bottom — they have no measurable coherence to sort by.</p></div>
+value columns largest-first; click again to reverse). Each column is
+colour-coded to its header, so you can follow the colour down the table while
+scrolling. Pairs marked (silent) always stay at the bottom — they have no
+measurable coherence to sort by.</p></div>
 <div class="panel"><h2 style="margin-top:2px">Computational codex — the equations behind every number above</h2>
 <p class="note">Footnote markers [n] in the block and column headers jump to the
 entry that defines the quantity (hover shows its title). The chain runs
@@ -1189,7 +1358,7 @@ def build_dashboard(path, names, classes, provenance, params_text, headline,
                   f'<td>{fmt(r["tone"], 2)}</td></tr>')
     pt.append('</table>')
 
-    qtab = [f'<table class="sortable"><tr><th>pair</th>'
+    qtab = [f'<table class="sortable pairs"><tr><th>pair</th>'
             f'<th>S_post{fn(2)}</th>'
             f'<th>S rank (of {n_pairs_total}){fn(2)}</th>'
             f'<th>G{fn(2)}</th><th>E_post{fn(2)}</th>'
@@ -1232,11 +1401,11 @@ def build_dashboard(path, names, classes, provenance, params_text, headline,
         "runs": runs_data,
     }
     codex_rows = ['<table class="codex">']
-    for n, (title, eq, gloss) in enumerate(CODEX, 1):
+    for n, (title, eqs, gloss) in enumerate(CODEX, 1):
+        eq_html = "".join(f'<div class="eqline">{e}</div>' for e in eqs)
         codex_rows.append(
             f'<tr id="eq{n}"><td>[{n}]</td>'
-            f'<td style="width:38%"><b>{title}</b><br>'
-            f'<span class="eq">{eq}</span></td>'
+            f'<td style="width:42%"><b>{title}</b>{eq_html}</td>'
             f'<td>{gloss}</td></tr>')
     codex_rows.append('</table>')
 
