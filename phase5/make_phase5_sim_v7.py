@@ -42,6 +42,15 @@ points x DELTA_B x every monoamine neuron), readouts, shuffled
 control, regime definitions -- is v6 verbatim, so v6 remains the
 type-level comparison and v5 the flat-vector control of v6.
 
+Dashboard raster fix (2026-12-09, Saul's screenshot): the raster
+used to give all 127 neurons a row inside a fixed 190 px canvas
+(~1.3 px/row), so the labels collapsed into an unreadable stack and
+most rows were empty anyway -- in the representative run only 20 of
+127 neurons spike at all. The raster now lists only neurons that
+spiked in the selected run (13 px per row, canvas height follows
+the row count, rows sorted by spike count) and states how many of
+the selected neurons are shown.
+
 --- the v6 header, retained for provenance ---
 Phase 5 simulator v6 — v5 with a vector bump input (hDeltaH).
 
@@ -769,12 +778,15 @@ regime of the real-W run at that point (see definitions above).</p></div>
   <p class="note" id="runinfo">%%RUN_INFO%%</p>
   <canvas id="chart" height="380"></canvas>
   <canvas id="raster" height="190"></canvas>
+  <p class="note" id="rasterinfo"></p>
   <p class="note">Voltage traces (top) and spike raster (bottom) of the
   selected representative run, shared time axis. Dashed purple lines mark
   the run's event window (the FB5U pulse at 2000 ms on sweep runs; the
   monoamine stimulation window, 1500–2500 ms, on the episode run).
   Traces downsampled to 1 point / 2 ms. Switching runs applies that
-  run's default neuron selection.</p>
+  run's default neuron selection. The raster lists only the
+  neurons that spiked in the selected run, one 13 px row each,
+  sorted by spike count; silent neurons are omitted.</p>
  </div>
 </div>
 <div class="panel"><h2 style="margin-top:2px">Reciprocal pairs — combined statistics</h2>
@@ -820,22 +832,29 @@ function draw(){
       if(k===0) cx.moveTo(x,y); else cx.lineTo(x,y); }
     cx.stroke(); });
   cx.lineWidth=1;
+  const rows = sel.filter(i=> RUN.spikes[i] && RUN.spikes[i].length)
+    .sort((a,b)=> RUN.spikes[b].length - RUN.spikes[a].length
+      || DATA.neurons[a].name.localeCompare(DATA.neurons[b].name));
+  document.getElementById('rasterinfo').textContent =
+    'Raster: ' + rows.length + ' of ' + sel.length +
+    ' selected neurons spiked in this run; silent neurons are omitted.';
+  CH.raster = Math.max(90, rows.length*13 + 30);
   let r = fitCanvas(rv); const RW=r.w, RH=r.h;
-  const rowH = (RH-26)/DATA.neurons.length;
+  const LR=118, rowH = 13;
   rx.clearRect(0,0,RW,RH);
-  rx.fillStyle='#9A9A9A'; rx.font='11px system-ui';
-  for(let t=0; t<=RUN.tmax; t+=500) rx.fillText(t+'', L + (RW-L-R)*t/RUN.tmax - 8, RH-6);
+  rx.fillStyle='#9A9A9A'; rx.font='10px system-ui';
+  for(let t=0; t<=RUN.tmax; t+=500) rx.fillText(t+'', LR + (RW-LR-R)*t/RUN.tmax - 8, RH-6);
   rx.strokeStyle='#C586C0'; rx.setLineDash([5,4]); rx.beginPath();
-  RUN.marks.forEach(mt=>{ const px = L + (RW-L-R)*mt/RUN.tmax;
+  RUN.marks.forEach(mt=>{ const px = LR + (RW-LR-R)*mt/RUN.tmax;
     rx.moveTo(px, 4); rx.lineTo(px, RH-22); });
   rx.stroke(); rx.setLineDash([]);
-  sel.forEach(i=>{ const y = 6 + i*rowH;
+  rows.forEach((i,ri)=>{ const y = 6 + ri*rowH;
     rx.strokeStyle=DATA.neurons[i].color; rx.beginPath();
-    RUN.spikes[i].forEach(t=>{ const x=L+(RW-L-R)*t/RUN.tmax;
+    RUN.spikes[i].forEach(t=>{ const x=LR+(RW-LR-R)*t/RUN.tmax;
       rx.moveTo(x, y); rx.lineTo(x, y+rowH-3); });
     rx.stroke();
     rx.fillStyle=DATA.neurons[i].color;
-    rx.fillText(DATA.neurons[i].name, 2, y+rowH-4); });
+    rx.fillText(DATA.neurons[i].name, 2, y+rowH-3); });
 }
 document.querySelectorAll('input[data-n]').forEach(b=> b.addEventListener('change', draw));
 function setSel(list, redraw){ document.querySelectorAll('input[data-n]').forEach(b=>{
