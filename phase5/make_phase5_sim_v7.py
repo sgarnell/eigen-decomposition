@@ -61,6 +61,14 @@ spiked in the selected run (13 px per row, canvas height follows
 the row count, rows sorted by spike count) and states how many of
 the selected neurons are shown.
 
+Dashboard sorting (2026-12-09, Saul's request): the pairs table
+and the perturbation table are now client-side sortable -- click a
+column header to sort (rank columns best-first, value columns
+largest-first, click again to reverse). Rows marked (silent) are
+pinned to the bottom of the pairs table under every sort: they
+have no measurable coherence to sort by. Rendering only; no
+numbers change.
+
 --- the v6 header, retained for provenance ---
 Phase 5 simulator v6 — v5 with a vector bump input (hDeltaH).
 
@@ -765,6 +773,10 @@ DASH_TEMPLATE = """<!DOCTYPE html>
  canvas{display:block;width:100%}
  .note{color:#9A9A9A;font-size:12px;line-height:1.5}
  td.regime{font-weight:bold}
+ table.sortable th{cursor:pointer;user-select:none}
+ table.sortable th:hover{color:#DCDCAA}
+ table.sortable th.asc::after{content:' \\25B2';font-size:9px}
+ table.sortable th.desc::after{content:' \\25BC';font-size:9px}
 </style></head><body>
 <h1>Phase 5 simulator v7 — v6 protocol on the instance-level dataset (127 neurons)</h1>
 <p class="sub">%%HEADER%%</p>
@@ -776,7 +788,8 @@ DASH_TEMPLATE = """<!DOCTYPE html>
 regime of the real-W run at that point (see definitions above).</p></div>
 <div class="panel"><h2 style="margin-top:2px">Perturbation episodes — stimulating the monoamine neurons one by one</h2>
 <p class="note">%%PERT_NOTE%%</p>
-%%PERT_TABLE%%</div>
+%%PERT_TABLE%%
+<p class="note">Click a column header to sort; click again to reverse.</p></div>
 <div class="cols">
  <div class="panel side"><h2 style="margin-top:2px">Neurons on the chart</h2>
  %%CONTROLS%%
@@ -801,7 +814,10 @@ regime of the real-W run at that point (see definitions above).</p></div>
 </div>
 <div class="panel"><h2 style="margin-top:2px">Reciprocal pairs — combined statistics</h2>
 <p class="note">%%PAIR_BASIS%%</p>
-%%PAIR_TABLE%%</div>
+%%PAIR_TABLE%%
+<p class="note">Click a column header to sort (rank columns sort best-first,
+value columns largest-first; click again to reverse). Pairs marked (silent)
+always stay at the bottom — they have no measurable coherence to sort by.</p></div>
 <script>
 const DATA = %%DATA%%;
 const cv = document.getElementById('chart'), cx = cv.getContext('2d');
@@ -874,6 +890,42 @@ function setClass(cls, on){ document.querySelectorAll('input[data-n]').forEach(b
 window.addEventListener('resize', draw);
 setSel(DATA.runs[0].sel, false);
 draw();
+// --- sortable tables: click a header to sort by that column ---
+function cellVal(td){ const t = td.textContent.trim();
+  const v = parseFloat(t.replace(/[^0-9eE.+-]/g,''));
+  return isNaN(v) ? null : v; }
+document.querySelectorAll('table.sortable').forEach(tbl=>{
+  const headRow = tbl.querySelector('tr');
+  const ths = headRow.querySelectorAll('th');
+  ths.forEach((th, ci)=>{ th.title = 'click to sort';
+    th.addEventListener('click', ()=>{
+      const rows = Array.from(tbl.querySelectorAll('tr')).slice(1);
+      if(!rows.length) return;
+      const body = rows[0].parentNode;
+      const pinned = rows.filter(r=> r.classList.contains('silent'));
+      const live = rows.filter(r=> !r.classList.contains('silent'));
+      const numeric = live.some(r=> cellVal(r.children[ci]) !== null);
+      let dir = th.dataset.dir;
+      if(!dir) dir = (ci===0 || /rank/i.test(th.textContent)) ? 'asc' : 'desc';
+      else dir = (dir==='asc') ? 'desc' : 'asc';
+      th.dataset.dir = dir;
+      ths.forEach(h=> h.classList.remove('asc','desc'));
+      th.classList.add(dir);
+      const sgn = (dir==='asc') ? 1 : -1;
+      live.sort((r1, r2)=>{
+        if(numeric){ const a = cellVal(r1.children[ci]),
+                           b = cellVal(r2.children[ci]);
+          if(a===null && b===null) return 0;
+          if(a===null) return 1;
+          if(b===null) return -1;
+          return sgn*(a-b); }
+        return sgn*r1.children[ci].textContent.trim()
+          .localeCompare(r2.children[ci].textContent.trim()); });
+      live.forEach(r=> body.appendChild(r));
+      pinned.forEach(r=> body.appendChild(r));
+    });
+  });
+});
 </script>
 </body></html>
 """
@@ -922,7 +974,7 @@ def build_dashboard(path, names, classes, provenance, params_text, headline,
     rt.append("</table>")
 
     # Perturbation summary table.
-    pt = ['<table><tr><th>perturbed neuron</th><th>Δb</th>'
+    pt = ['<table class="sortable"><tr><th>perturbed neuron</th><th>Δb</th>'
           '<th>mean target Δf0 (Hz)</th><th>mean target |Δf0| (Hz)</th>'
           '<th>mean target Δdamping (ms)</th><th>mean target |Δdamping| (ms)</th>'
           '<th>mean non-target Δf0 (Hz)</th>'
@@ -936,13 +988,13 @@ def build_dashboard(path, names, classes, provenance, params_text, headline,
                   f'<td>{fmt(r["tone"], 2)}</td></tr>')
     pt.append('</table>')
 
-    qtab = [f'<table><tr><th>pair</th><th>S_post</th><th>S rank (of {n_pairs_total})</th>'
+    qtab = [f'<table class="sortable"><tr><th>pair</th><th>S_post</th><th>S rank (of {n_pairs_total})</th>'
             '<th>G</th><th>E_post</th><th>rate A (Hz)</th><th>rate B (Hz)</th>'
             '<th>standout fraction</th>'
             '<th>mean coherence rank</th><th>mean coherence</th></tr>']
     for r in pair_rows:
         silent = r["n_gated"] == 0
-        style = ' style="opacity:.45"' if silent else ''
+        style = ' class="silent" style="opacity:.45"' if silent else ''
         label = r["pair"] + (' (silent)' if silent else '')
         qtab.append(f'<tr{style}><td>{label}</td><td>{r["S_post"]:.3f}</td>'
                     f'<td>{r["S_rank"]}</td><td>{r["G"]:.3f}</td>'
