@@ -17,7 +17,15 @@ Dependencies: numpy + Python standard library only. No pip installs.
 DATA FILES NEEDED (not embedded in this script):
     parsed_graph.json       (417-neuron prepost3 parsed graph)
     transmitters_417.json   (transmitter label per neuron)
+Point the script at the dataset FOLDER and it picks the files itself:
+    python phase5_setup_dashboard.py --data-dir <folder>
+    (e.g. the hDeltaA_hDeltaH_hDeltaI_prepost3_merged_all pipeline
+    output folder; transmitters_417.json is then also searched beside
+    this script, since it does not live in the pipeline folder.)
+The loaded files' full paths are printed at startup and shown in the
+page header, so a wrong-folder mix-up is visible, not silent.
 Searched in order: env vars PHASE5_PARSED_GRAPH / PHASE5_TRANSMITTERS,
+--data-dir / $PHASE5_DATA_DIR folder,
 beside this script, ./data/, ../data/raw_dot/. If a file is missing
 the page (and the terminal) names it and lists where it was looked
 for. Run outputs are written to output/ beside this script.
@@ -52,17 +60,25 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUTDIR = os.path.join(HERE, "output")
 
 
+DATA_DIR = None  # set from --data-dir / $PHASE5_DATA_DIR in main()
+
+
 def find_data_file(filename, env_var):
-    """Search env var, beside script, ./data/, ../data/raw_dot/."""
+    """Search env var, --data-dir folder, beside script, ./data/,
+    ../data/raw_dot/. The folder route is the normal one: give the
+    script the dataset folder, it chooses the required files."""
     tried = []
     env = os.environ.get(env_var)
     if env:
         tried.append(env + "  (from $" + env_var + ")")
         if os.path.isfile(env):
             return env, tried
-    for cand in (os.path.join(HERE, filename),
-                 os.path.join(HERE, "data", filename),
-                 os.path.join(HERE, "..", "data", "raw_dot", filename)):
+    folders = []
+    if DATA_DIR:
+        folders.append(DATA_DIR)
+    folders += [HERE, os.path.join(HERE, "data"),
+                os.path.join(HERE, "..", "data", "raw_dot")]
+    for cand in (os.path.join(d, filename) for d in folders):
         cand = os.path.normpath(cand)
         tried.append(cand)
         if os.path.isfile(cand):
@@ -939,12 +955,13 @@ def load_state():
                        + "\n  ".join(tx_tried))
     if missing:
         STATE["error"] = ("\n\n".join(missing) +
-                          "\n\nPut both files beside phase5_setup_dashboard.py "
+                          "\n\nPoint --data-dir at the dataset folder, or put "
+                          "both files beside phase5_setup_dashboard.py "
                           "(or in ./data/, or set the env vars) and restart.")
         return
     STATE["net"] = Network(pg_path, tx_path)
-    STATE["data_files"] = [os.path.basename(pg_path),
-                           os.path.basename(tx_path)]
+    STATE["data_files"] = [os.path.abspath(pg_path),
+                           os.path.abspath(tx_path)]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1000,10 +1017,17 @@ class Handler(BaseHTTPRequestHandler):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--data-dir", default=os.environ.get("PHASE5_DATA_DIR"),
+                    help="dataset folder containing parsed_graph.json "
+                         "(e.g. hDeltaA_hDeltaH_hDeltaI_prepost3_merged_all "
+                         "pipeline output); the script picks the required "
+                         "files from it")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-browser", action="store_true",
                     help="do not open the browser (testing)")
     args = ap.parse_args(argv)
+    global DATA_DIR
+    DATA_DIR = args.data_dir
     load_state()
     if STATE["error"]:
         print(STATE["error"], file=sys.stderr)
@@ -1014,6 +1038,8 @@ def main(argv=None):
         print(f"network: {len(net.names)} neurons, "
               f"{int(np.count_nonzero(net.sub_w))} directed edges, "
               f"{len(net.ach_idx)} ACh readout neurons")
+        for f in STATE["data_files"]:
+            print(f"loaded: {f}")
     server = None
     port = args.port
     for _ in range(50):
