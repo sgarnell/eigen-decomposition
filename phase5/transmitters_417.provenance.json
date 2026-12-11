@@ -1,0 +1,2526 @@
+{
+ "FB4A_L_1": {
+  "evidence": "FB4A: 8/8 predicted bodies (8 bodies total), tally {'GLUT': 8}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4A_L_2": {
+  "evidence": "FB4A: 8/8 predicted bodies (8 bodies total), tally {'GLUT': 8}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4A_L_3": {
+  "evidence": "FB4A: 8/8 predicted bodies (8 bodies total), tally {'GLUT': 8}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4A_L_4": {
+  "evidence": "FB4A: 8/8 predicted bodies (8 bodies total), tally {'GLUT': 8}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4A_R_1": {
+  "evidence": "FB4A: 8/8 predicted bodies (8 bodies total), tally {'GLUT': 8}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4A_R_2": {
+  "evidence": "FB4A: 8/8 predicted bodies (8 bodies total), tally {'GLUT': 8}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4A_R_3": {
+  "evidence": "FB4A: 8/8 predicted bodies (8 bodies total), tally {'GLUT': 8}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4A_R_4": {
+  "evidence": "FB4A: 8/8 predicted bodies (8 bodies total), tally {'GLUT': 8}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4B(NO2)_L_1": {
+  "evidence": "no Codex prediction for ['FB4B(NO2)', 'FB4B']; declared FB default",
+  "nt": "glutamate",
+  "source": "assumed",
+  "weak": true
+ },
+ "FB4C(NO2)_L_1": {
+  "evidence": "type FB4C: 1/1 predicted bodies glutamate (of 2 bodies)",
+  "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4C(NO2)]"
+ },
+ "FB4C(NO2)_R_1": {
+  "evidence": "type FB4C: 1/1 predicted bodies glutamate (of 2 bodies)",
+  "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4C(NO2)]"
+ },
+ "FB4D_L_1": {
+  "evidence": "type FB4D: 4/4 predicted bodies glutamate (of 6 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4D]"
+ },
+ "FB4D_L_2": {
+  "evidence": "type FB4D: 4/4 predicted bodies glutamate (of 6 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4D]"
+ },
+ "FB4D_L_3": {
+  "evidence": "type FB4D: 4/4 predicted bodies glutamate (of 6 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4D]"
+ },
+ "FB4D_R_1": {
+  "evidence": "type FB4D: 4/4 predicted bodies glutamate (of 6 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4D]"
+ },
+ "FB4D_R_2": {
+  "evidence": "type FB4D: 4/4 predicted bodies glutamate (of 6 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4D]"
+ },
+ "FB4D_R_3": {
+  "evidence": "type FB4D: 4/4 predicted bodies glutamate (of 6 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4D]"
+ },
+ "FB4E_L_1": {
+  "evidence": "FB4E: 3/4 predicted bodies (8 bodies total), tally {'GABA': 3, 'GLUT': 1}",
+  "nt": "gaba",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4E_L_2": {
+  "evidence": "FB4E: 3/4 predicted bodies (8 bodies total), tally {'GABA': 3, 'GLUT': 1}",
+  "nt": "gaba",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4E_L_3": {
+  "evidence": "FB4E: 3/4 predicted bodies (8 bodies total), tally {'GABA': 3, 'GLUT': 1}",
+  "nt": "gaba",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4E_L_4": {
+  "evidence": "FB4E: 3/4 predicted bodies (8 bodies total), tally {'GABA': 3, 'GLUT': 1}",
+  "nt": "gaba",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4E_L_5": {
+  "evidence": "FB4E: 3/4 predicted bodies (8 bodies total), tally {'GABA': 3, 'GLUT': 1}",
+  "nt": "gaba",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4E_L_6": {
+  "evidence": "FB4E: 3/4 predicted bodies (8 bodies total), tally {'GABA': 3, 'GLUT': 1}",
+  "nt": "gaba",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4E_R_1": {
+  "evidence": "FB4E: 3/4 predicted bodies (8 bodies total), tally {'GABA': 3, 'GLUT': 1}",
+  "nt": "gaba",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4E_R_2": {
+  "evidence": "FB4E: 3/4 predicted bodies (8 bodies total), tally {'GABA': 3, 'GLUT': 1}",
+  "nt": "gaba",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4E_R_3": {
+  "evidence": "FB4E: 3/4 predicted bodies (8 bodies total), tally {'GABA': 3, 'GLUT': 1}",
+  "nt": "gaba",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4E_R_4": {
+  "evidence": "FB4E: 3/4 predicted bodies (8 bodies total), tally {'GABA': 3, 'GLUT': 1}",
+  "nt": "gaba",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4E_R_5": {
+  "evidence": "FB4E: 3/4 predicted bodies (8 bodies total), tally {'GABA': 3, 'GLUT': 1}",
+  "nt": "gaba",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4F_a_L_1": {
+  "evidence": "type FB4F_a: 7/8 predicted bodies glutamate (of 9 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4F_a]"
+ },
+ "FB4F_a_L_2": {
+  "evidence": "type FB4F_a: 7/8 predicted bodies glutamate (of 9 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4F_a]"
+ },
+ "FB4F_a_L_3": {
+  "evidence": "type FB4F_a: 7/8 predicted bodies glutamate (of 9 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4F_a]"
+ },
+ "FB4F_a_L_4": {
+  "evidence": "type FB4F_a: 7/8 predicted bodies glutamate (of 9 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4F_a]"
+ },
+ "FB4F_a_R_1": {
+  "evidence": "type FB4F_a: 7/8 predicted bodies glutamate (of 9 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4F_a]"
+ },
+ "FB4F_a_R_2": {
+  "evidence": "type FB4F_a: 7/8 predicted bodies glutamate (of 9 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4F_a]"
+ },
+ "FB4F_a_R_3": {
+  "evidence": "type FB4F_a: 7/8 predicted bodies glutamate (of 9 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4F_a]"
+ },
+ "FB4F_a_R_4": {
+  "evidence": "type FB4F_a: 7/8 predicted bodies glutamate (of 9 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4F_a]"
+ },
+ "FB4F_a_R_5": {
+  "evidence": "type FB4F_a: 7/8 predicted bodies glutamate (of 9 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4F_a]"
+ },
+ "FB4F_b_L_1": {
+  "evidence": "type FB4F_b: 7/8 predicted bodies glutamate (of 9 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4F_b]"
+ },
+ "FB4F_b_R_1": {
+  "evidence": "type FB4F_b: 7/8 predicted bodies glutamate (of 9 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4F_b]"
+ },
+ "FB4G_L_1": {
+  "evidence": "type FB4G: 1/1 predicted bodies glutamate (of 2 bodies)",
+  "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4G]"
+ },
+ "FB4G_R_1": {
+  "evidence": "type FB4G: 1/1 predicted bodies glutamate (of 2 bodies)",
+  "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4G]"
+ },
+ "FB4H_L_1": {
+  "evidence": "FB4H: 2/2 predicted bodies (2 bodies total), tally {'GABA': 2}",
+  "nt": "gaba",
+  "source": "codex",
+  "weak": true
+ },
+ "FB4H_R_1": {
+  "evidence": "FB4H: 2/2 predicted bodies (2 bodies total), tally {'GABA': 2}",
+  "nt": "gaba",
+  "source": "codex",
+  "weak": true
+ },
+ "FB4I_L_1": {
+  "evidence": "type FB4I: 2/2 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4I]"
+ },
+ "FB4I_R_1": {
+  "evidence": "type FB4I: 2/2 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4I]"
+ },
+ "FB4J_L_1": {
+  "evidence": "type FB4J: 1/1 predicted bodies glutamate (of 2 bodies)",
+  "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4J]"
+ },
+ "FB4J_R_1": {
+  "evidence": "type FB4J: 1/1 predicted bodies glutamate (of 2 bodies)",
+  "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4J]"
+ },
+ "FB4K_L_1": {
+  "evidence": "type FB4K: 1/1 predicted bodies serotonin (of 4 bodies)",
+  "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+  "nt": "serotonin",
+  "source": "codex",
+  "via": "table78[FB4K]"
+ },
+ "FB4K_L_2": {
+  "evidence": "type FB4K: 1/1 predicted bodies serotonin (of 4 bodies)",
+  "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+  "nt": "serotonin",
+  "source": "codex",
+  "via": "table78[FB4K]"
+ },
+ "FB4K_R_1": {
+  "evidence": "type FB4K: 1/1 predicted bodies serotonin (of 4 bodies)",
+  "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+  "nt": "serotonin",
+  "source": "codex",
+  "via": "table78[FB4K]"
+ },
+ "FB4K_R_2": {
+  "evidence": "type FB4K: 1/1 predicted bodies serotonin (of 4 bodies)",
+  "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+  "nt": "serotonin",
+  "source": "codex",
+  "via": "table78[FB4K]"
+ },
+ "FB4L(PPM3-FB3/4-DAN)_L_1": {
+  "evidence": "PPM3 DAN cell type (name and cluster identity)",
+  "note": "Codex split: 1 SER / 1 GLUT of 2 predicted bodies, 2 unpredicted. DAN identity is the stronger evidence.",
+  "nt": "dopamine",
+  "source": "identity",
+  "via": "table78[FB4L(PPM3-FB3/4-DAN)]"
+ },
+ "FB4L(PPM3-FB3/4-DAN)_L_2": {
+  "evidence": "PPM3 DAN cell type (name and cluster identity)",
+  "note": "Codex split: 1 SER / 1 GLUT of 2 predicted bodies, 2 unpredicted. DAN identity is the stronger evidence.",
+  "nt": "dopamine",
+  "source": "identity",
+  "via": "table78[FB4L(PPM3-FB3/4-DAN)]"
+ },
+ "FB4L(PPM3-FB3/4-DAN)_R_1": {
+  "evidence": "PPM3 DAN cell type (name and cluster identity)",
+  "note": "Codex split: 1 SER / 1 GLUT of 2 predicted bodies, 2 unpredicted. DAN identity is the stronger evidence.",
+  "nt": "dopamine",
+  "source": "identity",
+  "via": "table78[FB4L(PPM3-FB3/4-DAN)]"
+ },
+ "FB4L(PPM3-FB3/4-DAN)_R_2": {
+  "evidence": "PPM3 DAN cell type (name and cluster identity)",
+  "note": "Codex split: 1 SER / 1 GLUT of 2 predicted bodies, 2 unpredicted. DAN identity is the stronger evidence.",
+  "nt": "dopamine",
+  "source": "identity",
+  "via": "table78[FB4L(PPM3-FB3/4-DAN)]"
+ },
+ "FB4M(PPM3-FB3/4-NO-DAN)_L_1": {
+  "evidence": "type FB4M: 4/4 predicted bodies dopamine",
+  "nt": "dopamine",
+  "source": "codex",
+  "via": "table78[FB4M(PPM3-FB3/4-NO-DAN)]"
+ },
+ "FB4M(PPM3-FB3/4-NO-DAN)_L_2": {
+  "evidence": "type FB4M: 4/4 predicted bodies dopamine",
+  "nt": "dopamine",
+  "source": "codex",
+  "via": "table78[FB4M(PPM3-FB3/4-NO-DAN)]"
+ },
+ "FB4M(PPM3-FB3/4-NO-DAN)_R_1": {
+  "evidence": "type FB4M: 4/4 predicted bodies dopamine",
+  "nt": "dopamine",
+  "source": "codex",
+  "via": "table78[FB4M(PPM3-FB3/4-NO-DAN)]"
+ },
+ "FB4M(PPM3-FB3/4-NO-DAN)_R_2": {
+  "evidence": "type FB4M: 4/4 predicted bodies dopamine",
+  "nt": "dopamine",
+  "source": "codex",
+  "via": "table78[FB4M(PPM3-FB3/4-NO-DAN)]"
+ },
+ "FB4N_L_1": {
+  "evidence": "type FB4N: 2/2 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4N]"
+ },
+ "FB4N_R_1": {
+  "evidence": "type FB4N: 2/2 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4N]"
+ },
+ "FB4O_L_1": {
+  "evidence": "FB4O: 8/8 predicted bodies (8 bodies total), tally {'GLUT': 8}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4O_L_2": {
+  "evidence": "FB4O: 8/8 predicted bodies (8 bodies total), tally {'GLUT': 8}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4O_R_1": {
+  "evidence": "FB4O: 8/8 predicted bodies (8 bodies total), tally {'GLUT': 8}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4O_R_2": {
+  "evidence": "FB4O: 8/8 predicted bodies (8 bodies total), tally {'GLUT': 8}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4P_a_L_1": {
+  "evidence": "type FB4P_a: 4/4 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4P_a]"
+ },
+ "FB4P_a_L_2": {
+  "evidence": "type FB4P_a: 4/4 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4P_a]"
+ },
+ "FB4P_a_R_1": {
+  "evidence": "type FB4P_a: 4/4 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4P_a]"
+ },
+ "FB4P_a_R_2": {
+  "evidence": "type FB4P_a: 4/4 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4P_a]"
+ },
+ "FB4P_b_L_1": {
+  "evidence": "type FB4P: 7/7 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4P_b]"
+ },
+ "FB4P_b_L_2": {
+  "evidence": "type FB4P: 7/7 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4P_b]"
+ },
+ "FB4P_b_L_3": {
+  "evidence": "type FB4P: 7/7 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4P_b]"
+ },
+ "FB4P_b_R_1": {
+  "evidence": "type FB4P: 7/7 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4P_b]"
+ },
+ "FB4P_b_R_2": {
+  "evidence": "type FB4P: 7/7 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4P_b]"
+ },
+ "FB4P_b_R_3": {
+  "evidence": "type FB4P: 7/7 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4P_b]"
+ },
+ "FB4P_b_R_4": {
+  "evidence": "type FB4P: 7/7 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4P_b]"
+ },
+ "FB4Q_a_L_1": {
+  "evidence": "No FB4Q_a type in Codex; family FB4Q 7/7 GLUT, FB4Q_b 4/4 GLUT",
+  "note": "Family-level inference, not a direct type call.",
+  "nt": "glutamate",
+  "source": "family-match",
+  "via": "table78[FB4Q_a]"
+ },
+ "FB4Q_a_R_1": {
+  "evidence": "No FB4Q_a type in Codex; family FB4Q 7/7 GLUT, FB4Q_b 4/4 GLUT",
+  "note": "Family-level inference, not a direct type call.",
+  "nt": "glutamate",
+  "source": "family-match",
+  "via": "table78[FB4Q_a]"
+ },
+ "FB4Q_b_L_1": {
+  "evidence": "FB4Q_b: 4/4 predicted bodies (4 bodies total), tally {'GLUT': 4}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4Q_b_L_2": {
+  "evidence": "FB4Q_b: 4/4 predicted bodies (4 bodies total), tally {'GLUT': 4}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4Q_b_R_1": {
+  "evidence": "FB4Q_b: 4/4 predicted bodies (4 bodies total), tally {'GLUT': 4}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4Q_b_R_2": {
+  "evidence": "FB4Q_b: 4/4 predicted bodies (4 bodies total), tally {'GLUT': 4}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB4R_L_1": {
+  "evidence": "type FB4R: 4/4 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4R]"
+ },
+ "FB4R_L_2": {
+  "evidence": "type FB4R: 4/4 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4R]"
+ },
+ "FB4R_L_3": {
+  "evidence": "type FB4R: 4/4 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4R]"
+ },
+ "FB4R_R_1": {
+  "evidence": "type FB4R: 4/4 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4R]"
+ },
+ "FB4X_L_1": {
+  "evidence": "type FB4X: 2/2 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4X]"
+ },
+ "FB4X_R_1": {
+  "evidence": "type FB4X: 2/2 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4X]"
+ },
+ "FB4Y(EB/NO1)_L_1": {
+  "evidence": "type FB4Y: 1/1 predicted bodies serotonin (of 6 bodies)",
+  "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+  "nt": "serotonin",
+  "source": "codex",
+  "via": "table78[FB4Y(EB/NO1)]"
+ },
+ "FB4Y(EB/NO1)_L_2": {
+  "evidence": "type FB4Y: 1/1 predicted bodies serotonin (of 6 bodies)",
+  "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+  "nt": "serotonin",
+  "source": "codex",
+  "via": "table78[FB4Y(EB/NO1)]"
+ },
+ "FB4Y(EB/NO1)_R_1": {
+  "evidence": "type FB4Y: 1/1 predicted bodies serotonin (of 6 bodies)",
+  "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+  "nt": "serotonin",
+  "source": "codex",
+  "via": "table78[FB4Y(EB/NO1)]"
+ },
+ "FB4Y(EB/NO1)_R_2": {
+  "evidence": "type FB4Y: 1/1 predicted bodies serotonin (of 6 bodies)",
+  "note": "Single predicted body \u2014 weakest grade of Codex evidence.",
+  "nt": "serotonin",
+  "source": "codex",
+  "via": "table78[FB4Y(EB/NO1)]"
+ },
+ "FB4Z_L_1": {
+  "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4Z]"
+ },
+ "FB4Z_L_2": {
+  "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4Z]"
+ },
+ "FB4Z_L_3": {
+  "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4Z]"
+ },
+ "FB4Z_L_4": {
+  "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4Z]"
+ },
+ "FB4Z_L_5": {
+  "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4Z]"
+ },
+ "FB4Z_L_6": {
+  "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4Z]"
+ },
+ "FB4Z_L_7": {
+  "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4Z]"
+ },
+ "FB4Z_L_8": {
+  "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4Z]"
+ },
+ "FB4Z_R_1": {
+  "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4Z]"
+ },
+ "FB4Z_R_2": {
+  "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4Z]"
+ },
+ "FB4Z_R_3": {
+  "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4Z]"
+ },
+ "FB4Z_R_4": {
+  "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4Z]"
+ },
+ "FB4Z_R_5": {
+  "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4Z]"
+ },
+ "FB4Z_R_6": {
+  "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4Z]"
+ },
+ "FB4Z_R_7": {
+  "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4Z]"
+ },
+ "FB4Z_R_8": {
+  "evidence": "type FB4Z: 12/12 predicted bodies glutamate (of 17 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB4Z]"
+ },
+ "FB5AA_L_1": {
+  "evidence": "FB5AA: 2/2 predicted bodies (2 bodies total), tally {'GLUT': 2}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5AA_R_1": {
+  "evidence": "FB5AA: 2/2 predicted bodies (2 bodies total), tally {'GLUT': 2}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5AB_L_1": {
+  "evidence": "FB5AB: 2/2 predicted bodies (2 bodies total), tally {'ACH': 2}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5AB_R_1": {
+  "evidence": "FB5AB: 2/2 predicted bodies (2 bodies total), tally {'ACH': 2}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5A_L_1": {
+  "evidence": "type FB5A: 4/4 predicted bodies gaba",
+  "nt": "gaba",
+  "source": "codex",
+  "via": "table78[FB5A]"
+ },
+ "FB5A_L_2": {
+  "evidence": "type FB5A: 4/4 predicted bodies gaba",
+  "nt": "gaba",
+  "source": "codex",
+  "via": "table78[FB5A]"
+ },
+ "FB5A_R_1": {
+  "evidence": "type FB5A: 4/4 predicted bodies gaba",
+  "nt": "gaba",
+  "source": "codex",
+  "via": "table78[FB5A]"
+ },
+ "FB5A_R_2": {
+  "evidence": "type FB5A: 4/4 predicted bodies gaba",
+  "nt": "gaba",
+  "source": "codex",
+  "via": "table78[FB5A]"
+ },
+ "FB5B_L_1": {
+  "evidence": "FB5B: 1/2 predicted bodies (6 bodies total), tally {'GABA': 1, 'GLUT': 1}",
+  "nt": "gaba",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5B_L_2": {
+  "evidence": "FB5B: 1/2 predicted bodies (6 bodies total), tally {'GABA': 1, 'GLUT': 1}",
+  "nt": "gaba",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5B_L_3": {
+  "evidence": "FB5B: 1/2 predicted bodies (6 bodies total), tally {'GABA': 1, 'GLUT': 1}",
+  "nt": "gaba",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5B_R_1": {
+  "evidence": "FB5B: 1/2 predicted bodies (6 bodies total), tally {'GABA': 1, 'GLUT': 1}",
+  "nt": "gaba",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5B_R_3": {
+  "evidence": "FB5B: 1/2 predicted bodies (6 bodies total), tally {'GABA': 1, 'GLUT': 1}",
+  "nt": "gaba",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5C_L_1": {
+  "evidence": "FB5C: 3/3 predicted bodies (3 bodies total), tally {'GLUT': 3}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5C_R_1": {
+  "evidence": "FB5C: 3/3 predicted bodies (3 bodies total), tally {'GLUT': 3}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5D_L_1": {
+  "evidence": "type FB5D: 3/3 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5D]"
+ },
+ "FB5D_R_1": {
+  "evidence": "type FB5D: 3/3 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5D]"
+ },
+ "FB5E_L_1": {
+  "evidence": "type FB5E: 3/3 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5E]"
+ },
+ "FB5E_R_1": {
+  "evidence": "type FB5E: 3/3 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5E]"
+ },
+ "FB5F_L_1": {
+  "evidence": "FB5F: 2/2 predicted bodies (2 bodies total), tally {'GLUT': 2}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5F_R_1": {
+  "evidence": "FB5F: 2/2 predicted bodies (2 bodies total), tally {'GLUT': 2}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5G_R_1": {
+  "evidence": "FB5G: 6/6 predicted bodies (6 bodies total), tally {'GLUT': 6}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5G_R_4": {
+  "evidence": "FB5G: 6/6 predicted bodies (6 bodies total), tally {'GLUT': 6}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5H_L_1": {
+  "evidence": "Hulse et al. 2021, eLife 66039 (doi:10.7554/eLife.66039): FB5H is a PPL1-cluster DAN, TH+",
+  "note": "Codex lists the type (2 bodies) but predicts neither; the 2024 Eckstein hemibrain join also said dopamine.",
+  "nt": "dopamine",
+  "source": "literature",
+  "via": "table78[FB5H]"
+ },
+ "FB5H_R_1": {
+  "evidence": "Hulse et al. 2021, eLife 66039 (doi:10.7554/eLife.66039): FB5H is a PPL1-cluster DAN, TH+",
+  "note": "Codex lists the type (2 bodies) but predicts neither; the 2024 Eckstein hemibrain join also said dopamine.",
+  "nt": "dopamine",
+  "source": "literature",
+  "via": "table78[FB5H]"
+ },
+ "FB5I_L_1": {
+  "evidence": "FB5I: 2/2 predicted bodies (2 bodies total), tally {'GLUT': 2}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5I_R_1": {
+  "evidence": "FB5I: 2/2 predicted bodies (2 bodies total), tally {'GLUT': 2}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5J_L_1": {
+  "evidence": "FB5J: 2/2 predicted bodies (2 bodies total), tally {'GLUT': 2}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5J_R_1": {
+  "evidence": "FB5J: 2/2 predicted bodies (2 bodies total), tally {'GLUT': 2}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5K_L_1": {
+  "evidence": "no Codex prediction for ['FB5K']; declared FB default",
+  "nt": "glutamate",
+  "source": "assumed",
+  "weak": true
+ },
+ "FB5K_R_1": {
+  "evidence": "no Codex prediction for ['FB5K']; declared FB default",
+  "nt": "glutamate",
+  "source": "assumed",
+  "weak": true
+ },
+ "FB5L_L_1": {
+  "evidence": "FB5L: 2/2 predicted bodies (3 bodies total), tally {'SER': 2}",
+  "nt": "serotonin",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5L_R_1": {
+  "evidence": "FB5L: 2/2 predicted bodies (3 bodies total), tally {'SER': 2}",
+  "nt": "serotonin",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5M_L_1": {
+  "evidence": "FB5M: 2/2 predicted bodies (2 bodies total), tally {'GLUT': 2}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5M_R_1": {
+  "evidence": "FB5M: 2/2 predicted bodies (2 bodies total), tally {'GLUT': 2}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5N_L_1": {
+  "evidence": "FB5N: 2/2 predicted bodies (2 bodies total), tally {'GLUT': 2}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5N_R_1": {
+  "evidence": "FB5N: 2/2 predicted bodies (2 bodies total), tally {'GLUT': 2}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": true
+ },
+ "FB5O_L_1": {
+  "evidence": "type FB5O: 3/3 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5O]"
+ },
+ "FB5O_R_1": {
+  "evidence": "type FB5O: 3/3 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5O]"
+ },
+ "FB5P_L_1": {
+  "evidence": "FB5P: 4/4 predicted bodies (6 bodies total), tally {'GLUT': 4}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5P_L_2": {
+  "evidence": "FB5P: 4/4 predicted bodies (6 bodies total), tally {'GLUT': 4}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5P_R_1": {
+  "evidence": "FB5P: 4/4 predicted bodies (6 bodies total), tally {'GLUT': 4}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5P_R_2": {
+  "evidence": "FB5P: 4/4 predicted bodies (6 bodies total), tally {'GLUT': 4}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5Q_L_1": {
+  "evidence": "FB5Q: 4/4 predicted bodies (4 bodies total), tally {'GLUT': 4}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5Q_L_2": {
+  "evidence": "FB5Q: 4/4 predicted bodies (4 bodies total), tally {'GLUT': 4}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5Q_R_1": {
+  "evidence": "FB5Q: 4/4 predicted bodies (4 bodies total), tally {'GLUT': 4}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5Q_R_2": {
+  "evidence": "FB5Q: 4/4 predicted bodies (4 bodies total), tally {'GLUT': 4}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5R_L_1": {
+  "evidence": "type FB5R: 9/10 predicted bodies glutamate (of 11 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5R]"
+ },
+ "FB5R_L_2": {
+  "evidence": "type FB5R: 9/10 predicted bodies glutamate (of 11 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5R]"
+ },
+ "FB5R_L_3": {
+  "evidence": "type FB5R: 9/10 predicted bodies glutamate (of 11 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5R]"
+ },
+ "FB5R_R_1": {
+  "evidence": "type FB5R: 9/10 predicted bodies glutamate (of 11 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5R]"
+ },
+ "FB5R_R_2": {
+  "evidence": "type FB5R: 9/10 predicted bodies glutamate (of 11 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5R]"
+ },
+ "FB5R_R_3": {
+  "evidence": "type FB5R: 9/10 predicted bodies glutamate (of 11 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5R]"
+ },
+ "FB5S_L_1": {
+  "evidence": "type FB5S: 6/6 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5S]"
+ },
+ "FB5S_L_2": {
+  "evidence": "type FB5S: 6/6 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5S]"
+ },
+ "FB5S_L_3": {
+  "evidence": "type FB5S: 6/6 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5S]"
+ },
+ "FB5S_L_4": {
+  "evidence": "type FB5S: 6/6 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5S]"
+ },
+ "FB5S_R_1": {
+  "evidence": "type FB5S: 6/6 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5S]"
+ },
+ "FB5S_R_2": {
+  "evidence": "type FB5S: 6/6 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5S]"
+ },
+ "FB5S_R_3": {
+  "evidence": "type FB5S: 6/6 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5S]"
+ },
+ "FB5T_L_1": {
+  "evidence": "FB5T: 4/4 predicted bodies (6 bodies total), tally {'GLUT': 4}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5T_R_1": {
+  "evidence": "FB5T: 4/4 predicted bodies (6 bodies total), tally {'GLUT': 4}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5U_L_1": {
+  "evidence": "type FB5U: 9/10 predicted bodies glutamate (of 11 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5U]"
+ },
+ "FB5U_R_1": {
+  "evidence": "type FB5U: 9/10 predicted bodies glutamate (of 11 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5U]"
+ },
+ "FB5U_R_2": {
+  "evidence": "type FB5U: 9/10 predicted bodies glutamate (of 11 bodies)",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5U]"
+ },
+ "FB5V_L_1": {
+  "evidence": "FB5V: 19/19 predicted bodies (20 bodies total), tally {'GLUT': 19}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5V_L_2": {
+  "evidence": "FB5V: 19/19 predicted bodies (20 bodies total), tally {'GLUT': 19}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5V_L_3": {
+  "evidence": "FB5V: 19/19 predicted bodies (20 bodies total), tally {'GLUT': 19}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5V_L_4": {
+  "evidence": "FB5V: 19/19 predicted bodies (20 bodies total), tally {'GLUT': 19}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5V_L_5": {
+  "evidence": "FB5V: 19/19 predicted bodies (20 bodies total), tally {'GLUT': 19}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5V_L_6": {
+  "evidence": "FB5V: 19/19 predicted bodies (20 bodies total), tally {'GLUT': 19}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5V_L_7": {
+  "evidence": "FB5V: 19/19 predicted bodies (20 bodies total), tally {'GLUT': 19}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5V_L_8": {
+  "evidence": "FB5V: 19/19 predicted bodies (20 bodies total), tally {'GLUT': 19}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5V_L_9": {
+  "evidence": "FB5V: 19/19 predicted bodies (20 bodies total), tally {'GLUT': 19}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5V_R_1": {
+  "evidence": "FB5V: 19/19 predicted bodies (20 bodies total), tally {'GLUT': 19}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5V_R_2": {
+  "evidence": "FB5V: 19/19 predicted bodies (20 bodies total), tally {'GLUT': 19}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5V_R_3": {
+  "evidence": "FB5V: 19/19 predicted bodies (20 bodies total), tally {'GLUT': 19}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5V_R_4": {
+  "evidence": "FB5V: 19/19 predicted bodies (20 bodies total), tally {'GLUT': 19}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5V_R_5": {
+  "evidence": "FB5V: 19/19 predicted bodies (20 bodies total), tally {'GLUT': 19}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5V_R_6": {
+  "evidence": "FB5V: 19/19 predicted bodies (20 bodies total), tally {'GLUT': 19}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5V_R_7": {
+  "evidence": "FB5V: 19/19 predicted bodies (20 bodies total), tally {'GLUT': 19}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5V_R_8": {
+  "evidence": "FB5V: 19/19 predicted bodies (20 bodies total), tally {'GLUT': 19}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5V_R_9": {
+  "evidence": "FB5V: 19/19 predicted bodies (20 bodies total), tally {'GLUT': 19}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5W_L_1": {
+  "evidence": "FB5W: 4/6 predicted bodies (6 bodies total), tally {'GLUT': 4, 'SER': 2}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5W_L_2": {
+  "evidence": "FB5W: 4/6 predicted bodies (6 bodies total), tally {'GLUT': 4, 'SER': 2}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5W_L_3": {
+  "evidence": "FB5W: 4/6 predicted bodies (6 bodies total), tally {'GLUT': 4, 'SER': 2}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5W_L_4": {
+  "evidence": "FB5W: 4/6 predicted bodies (6 bodies total), tally {'GLUT': 4, 'SER': 2}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5W_R_1": {
+  "evidence": "FB5W: 4/6 predicted bodies (6 bodies total), tally {'GLUT': 4, 'SER': 2}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5W_R_2": {
+  "evidence": "FB5W: 4/6 predicted bodies (6 bodies total), tally {'GLUT': 4, 'SER': 2}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5W_R_3": {
+  "evidence": "FB5W: 4/6 predicted bodies (6 bodies total), tally {'GLUT': 4, 'SER': 2}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5W_R_4": {
+  "evidence": "FB5W: 4/6 predicted bodies (6 bodies total), tally {'GLUT': 4, 'SER': 2}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5X_L_1": {
+  "evidence": "type FB5X: 6/6 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5X]"
+ },
+ "FB5X_L_2": {
+  "evidence": "type FB5X: 6/6 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5X]"
+ },
+ "FB5X_L_3": {
+  "evidence": "type FB5X: 6/6 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5X]"
+ },
+ "FB5X_R_1": {
+  "evidence": "type FB5X: 6/6 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5X]"
+ },
+ "FB5X_R_2": {
+  "evidence": "type FB5X: 6/6 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5X]"
+ },
+ "FB5X_R_3": {
+  "evidence": "type FB5X: 6/6 predicted bodies glutamate",
+  "nt": "glutamate",
+  "source": "codex",
+  "via": "table78[FB5X]"
+ },
+ "FB5Z_L_2": {
+  "evidence": "FB5Z: 4/4 predicted bodies (4 bodies total), tally {'GLUT': 4}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5Z_R_1": {
+  "evidence": "FB5Z: 4/4 predicted bodies (4 bodies total), tally {'GLUT': 4}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "FB5Z_R_2": {
+  "evidence": "FB5Z: 4/4 predicted bodies (4 bodies total), tally {'GLUT': 4}",
+  "nt": "glutamate",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL2(PB12b)_L1_C5_1": {
+  "evidence": "PFL2: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL2(PB12b)_L2_C6_1": {
+  "evidence": "PFL2: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL2(PB12b)_L3_C7_1": {
+  "evidence": "PFL2: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL2(PB12b)_L3_C7_2": {
+  "evidence": "PFL2: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL2(PB12b)_L4_C8_1": {
+  "evidence": "PFL2: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL2(PB12b)_L5_C9_1": {
+  "evidence": "PFL2: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL2(PB12b)_R1_C4_1": {
+  "evidence": "PFL2: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL2(PB12b)_R2_C4_1": {
+  "evidence": "PFL2: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL2(PB12b)_R3_C3_1": {
+  "evidence": "PFL2: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL2(PB12b)_R3_C3_2": {
+  "evidence": "PFL2: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL2(PB12b)_R4_C2_1": {
+  "evidence": "PFL2: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL2(PB12b)_R5_C1_1": {
+  "evidence": "PFL2: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_L1_C3_1": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_L1_C3_2": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_L1_C8_irreg_1": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_L2_C4_1": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_L2_C9_irreg_1": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_L3_C5_1": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_L3_C5_2": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_L4_C6_1": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_L5_C7_1": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_L5_C7_2": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_L6_C8_1": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_L7_C9_1": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_R1_C2_irreg_1": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_R1_C7_1": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_R1_C7_2": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_R2_C1_irreg_1": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_R2_C6_1": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_R3_C5_1": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_R3_C5_2": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_R4_C4_1": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_R5_C3_1": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_R5_C3_2": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_R6_C2_1": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFL3(PB12c)_R7_C1_1": {
+  "evidence": "PFL3: 24/24 predicted bodies (24 bodies total), tally {'ACH': 24}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNa(PB03)_L4_C3_3": {
+  "evidence": "PFNa: 54/54 predicted bodies (55 bodies total), tally {'ACH': 54}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_L2_C1_1": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_L2_C1_2": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_L3_C2_1": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_L3_C2_2": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_L4_C3_1": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_L4_C3_2": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_L4_C3_3": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_L4_C3_4": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_L5_C4_1": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_L5_C4_2": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_L6_C5_1": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_L6_C5_2": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_L6_C5_3": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_L6_C5_4": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_L7_C6_1": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_L7_C6_2": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_L8_C7_1": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_L8_C7_2": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_L9_C8_1": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_L9_C8_2": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_R2_C8_1": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_R2_C8_2": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_R3_C7_1": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_R3_C7_2": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_R4_C6_1": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_R4_C6_2": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_R4_C6_3": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_R4_C6_4": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_R5_C5_1": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_R5_C5_2": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_R6_C4_1": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_R6_C4_2": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_R6_C4_3": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_R6_C4_4": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_R7_C3_1": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_R7_C3_2": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_R8_C2_1": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_R8_C2_2": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_R9_C1_1": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNd(PB04)_R9_C1_2": {
+  "evidence": "PFNd: 39/39 predicted bodies (40 bodies total), tally {'ACH': 39}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_L2_C1_3": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_L3_C2_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_L4_C3_3": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_L4_C3_4": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_L5_C4_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_L6_C5_3": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_L6_C5_6": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_L7_C6_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_L8_C7_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_R2_C9_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_R2_C9_2": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_R3_C8_2": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_R3_C8_3": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_R4_C7_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_R4_C7_2": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_R5_C6_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_R5_C6_2": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_R6_C5_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_R7_C4_2": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_R8_C3_2": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_R8_C3_4": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_a(PB01a)_R9_C2_3": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_b(PB01b)_L8_C7_3": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_c(PB01c)_L4_C3_2": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_d(PB01a)_L7_C6_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_d(PB01a)_L_C3_irreg_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_d(PB01a)_L_C5_irreg_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_d(PB01a)_L_C7_irreg_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_d(PB01a)_R2_C9_2": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_d(PB01a)_R8_C3_2": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_d(PB01a)_R_C8_irreg_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_e(PB01a)_L2_C1_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_e(PB01a)_L3_C2_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_e(PB01a)_L4_C3_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_e(PB01a)_L4_C3_2": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_e(PB01a)_L5_C4_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_e(PB01a)_L6_C5_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_e(PB01a)_L6_C5_2": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_e(PB01a)_L7_C6_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_e(PB01a)_L8_C7_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_e(PB01a)_L9_C8_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_e(PB01a)_R2_C9_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_e(PB01a)_R4_C7_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_e(PB01a)_R4_C7_2": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_e(PB01a)_R5_C6_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_e(PB01a)_R6_C5_2": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_e(PB01a)_R7_C4_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_e(PB01a)_R8_C3_1": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFNp_e(PB01a)_R8_C3_2": {
+  "evidence": "PFNp: 109/158 predicted bodies (244 bodies total), tally {'ACH': 109, 'DA': 45, 'SER': 4}",
+  "nt": "acetylcholine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFR_a(PB11a)_L1_C9_irreg_1": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_L1_C9_irreg_2": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_L2_C2_1": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_L2_C2_2": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_L3_C3_1": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_L3_C3_2": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_L4_C4_1": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_L4_C4_2": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_L5_C5_1": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_L5_C5_2": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_L6_C6_1": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_L6_C7_1": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_L7_C7_1": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_L8_C8_1": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_R1_C1_irreg_1": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_R1_C1_irreg_2": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_R2_C8_1": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_R2_C8_2": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_R2_C8_3": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_R3_C7_1": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_R3_C7_2": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_R4_C6_1": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_R4_C6_2": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_R5_C5_1": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_R5_C5_2": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_R6_C3_1": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_R6_C4_1": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_R7_C3_1": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_a(PB11a)_R8_C2_1": {
+  "evidence": "PFR_a: 1/1 predicted bodies (1 bodies total), tally {'DA': 1}",
+  "nt": "dopamine",
+  "source": "codex",
+  "weak": true
+ },
+ "PFR_b(PB11b)_L1_C2_1": {
+  "evidence": "PFR: 17/22 predicted bodies (30 bodies total), tally {'DA': 17, 'SER': 4, 'GLUT': 1}",
+  "nt": "dopamine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFR_b(PB11b)_L1_C9_irreg_1": {
+  "evidence": "PFR: 17/22 predicted bodies (30 bodies total), tally {'DA': 17, 'SER': 4, 'GLUT': 1}",
+  "nt": "dopamine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFR_b(PB11b)_L3_C3_1": {
+  "evidence": "PFR: 17/22 predicted bodies (30 bodies total), tally {'DA': 17, 'SER': 4, 'GLUT': 1}",
+  "nt": "dopamine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFR_b(PB11b)_L3_C4_1": {
+  "evidence": "PFR: 17/22 predicted bodies (30 bodies total), tally {'DA': 17, 'SER': 4, 'GLUT': 1}",
+  "nt": "dopamine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFR_b(PB11b)_L4_C5_1": {
+  "evidence": "PFR: 17/22 predicted bodies (30 bodies total), tally {'DA': 17, 'SER': 4, 'GLUT': 1}",
+  "nt": "dopamine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFR_b(PB11b)_L5_C6_1": {
+  "evidence": "PFR: 17/22 predicted bodies (30 bodies total), tally {'DA': 17, 'SER': 4, 'GLUT': 1}",
+  "nt": "dopamine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFR_b(PB11b)_L6_C7_1": {
+  "evidence": "PFR: 17/22 predicted bodies (30 bodies total), tally {'DA': 17, 'SER': 4, 'GLUT': 1}",
+  "nt": "dopamine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFR_b(PB11b)_L7_C8_1": {
+  "evidence": "PFR: 17/22 predicted bodies (30 bodies total), tally {'DA': 17, 'SER': 4, 'GLUT': 1}",
+  "nt": "dopamine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFR_b(PB11b)_R1_C1_irreg_1": {
+  "evidence": "PFR: 17/22 predicted bodies (30 bodies total), tally {'DA': 17, 'SER': 4, 'GLUT': 1}",
+  "nt": "dopamine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFR_b(PB11b)_R1_C8_1": {
+  "evidence": "PFR: 17/22 predicted bodies (30 bodies total), tally {'DA': 17, 'SER': 4, 'GLUT': 1}",
+  "nt": "dopamine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFR_b(PB11b)_R3_C6_1": {
+  "evidence": "PFR: 17/22 predicted bodies (30 bodies total), tally {'DA': 17, 'SER': 4, 'GLUT': 1}",
+  "nt": "dopamine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFR_b(PB11b)_R3_C7_1": {
+  "evidence": "PFR: 17/22 predicted bodies (30 bodies total), tally {'DA': 17, 'SER': 4, 'GLUT': 1}",
+  "nt": "dopamine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFR_b(PB11b)_R4_C5_1": {
+  "evidence": "PFR: 17/22 predicted bodies (30 bodies total), tally {'DA': 17, 'SER': 4, 'GLUT': 1}",
+  "nt": "dopamine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFR_b(PB11b)_R5_C4_1": {
+  "evidence": "PFR: 17/22 predicted bodies (30 bodies total), tally {'DA': 17, 'SER': 4, 'GLUT': 1}",
+  "nt": "dopamine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFR_b(PB11b)_R6_C3_1": {
+  "evidence": "PFR: 17/22 predicted bodies (30 bodies total), tally {'DA': 17, 'SER': 4, 'GLUT': 1}",
+  "nt": "dopamine",
+  "source": "family-match",
+  "weak": false
+ },
+ "PFR_b(PB11b)_R7_C2_1": {
+  "evidence": "PFR: 17/22 predicted bodies (30 bodies total), tally {'DA': 17, 'SER': 4, 'GLUT': 1}",
+  "nt": "dopamine",
+  "source": "family-match",
+  "weak": false
+ },
+ "hDeltaA_01_C1_1": {
+  "evidence": "hDeltaA: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaA_02_C2_1": {
+  "evidence": "hDeltaA: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaA_03_C3_1": {
+  "evidence": "hDeltaA: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaA_04_C4_1": {
+  "evidence": "hDeltaA: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaA_05_C5_1": {
+  "evidence": "hDeltaA: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaA_07_C6_1": {
+  "evidence": "hDeltaA: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaA_08_C7_1": {
+  "evidence": "hDeltaA: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaA_10_C8_1": {
+  "evidence": "hDeltaA: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaA_11_C9_1": {
+  "evidence": "hDeltaA: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaA_12_C10_1": {
+  "evidence": "hDeltaA: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaA_13_C11_1": {
+  "evidence": "hDeltaA: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaA_14_C12_1": {
+  "evidence": "hDeltaA: 12/12 predicted bodies (12 bodies total), tally {'ACH': 12}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaH_01_C1_1": {
+  "evidence": "hDeltaH: 8/8 predicted bodies (8 bodies total), tally {'ACH': 8}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaH_03_C2_1": {
+  "evidence": "hDeltaH: 8/8 predicted bodies (8 bodies total), tally {'ACH': 8}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaH_04_C3_1": {
+  "evidence": "hDeltaH: 8/8 predicted bodies (8 bodies total), tally {'ACH': 8}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaH_07_C4_1": {
+  "evidence": "hDeltaH: 8/8 predicted bodies (8 bodies total), tally {'ACH': 8}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaH_08_C5_1": {
+  "evidence": "hDeltaH: 8/8 predicted bodies (8 bodies total), tally {'ACH': 8}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaH_11_C6_1": {
+  "evidence": "hDeltaH: 8/8 predicted bodies (8 bodies total), tally {'ACH': 8}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaH_12_C7_1": {
+  "evidence": "hDeltaH: 8/8 predicted bodies (8 bodies total), tally {'ACH': 8}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaH_14_C8_1": {
+  "evidence": "hDeltaH: 8/8 predicted bodies (8 bodies total), tally {'ACH': 8}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaI_01_C1_1": {
+  "evidence": "hDeltaI: 17/17 predicted bodies (17 bodies total), tally {'ACH': 17}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaI_02_C2_1": {
+  "evidence": "hDeltaI: 17/17 predicted bodies (17 bodies total), tally {'ACH': 17}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaI_03_C3_1": {
+  "evidence": "hDeltaI: 17/17 predicted bodies (17 bodies total), tally {'ACH': 17}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaI_03_C3_2": {
+  "evidence": "hDeltaI: 17/17 predicted bodies (17 bodies total), tally {'ACH': 17}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaI_04_C3_1": {
+  "evidence": "hDeltaI: 17/17 predicted bodies (17 bodies total), tally {'ACH': 17}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaI_04_C4_1": {
+  "evidence": "hDeltaI: 17/17 predicted bodies (17 bodies total), tally {'ACH': 17}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaI_05_C4_1": {
+  "evidence": "hDeltaI: 17/17 predicted bodies (17 bodies total), tally {'ACH': 17}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaI_05_C4_2": {
+  "evidence": "hDeltaI: 17/17 predicted bodies (17 bodies total), tally {'ACH': 17}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaI_06_C5_1": {
+  "evidence": "hDeltaI: 17/17 predicted bodies (17 bodies total), tally {'ACH': 17}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaI_07_C6_1": {
+  "evidence": "hDeltaI: 17/17 predicted bodies (17 bodies total), tally {'ACH': 17}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaI_08_C7_1": {
+  "evidence": "hDeltaI: 17/17 predicted bodies (17 bodies total), tally {'ACH': 17}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaI_09_C8_1": {
+  "evidence": "hDeltaI: 17/17 predicted bodies (17 bodies total), tally {'ACH': 17}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaI_11_C9_1": {
+  "evidence": "hDeltaI: 17/17 predicted bodies (17 bodies total), tally {'ACH': 17}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaI_11_C9_2": {
+  "evidence": "hDeltaI: 17/17 predicted bodies (17 bodies total), tally {'ACH': 17}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaI_12_C10_1": {
+  "evidence": "hDeltaI: 17/17 predicted bodies (17 bodies total), tally {'ACH': 17}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaI_12_C10_2": {
+  "evidence": "hDeltaI: 17/17 predicted bodies (17 bodies total), tally {'ACH': 17}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaI_13_C11_1": {
+  "evidence": "hDeltaI: 17/17 predicted bodies (17 bodies total), tally {'ACH': 17}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ },
+ "hDeltaI_14_C12_1": {
+  "evidence": "hDeltaI: 17/17 predicted bodies (17 bodies total), tally {'ACH': 17}",
+  "nt": "acetylcholine",
+  "source": "codex",
+  "weak": false
+ }
+}
