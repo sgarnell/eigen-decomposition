@@ -1150,7 +1150,6 @@ regime of the real-W run at that point (see definitions above).</p></div>
 <p class="note">Click a column header to sort; click again to reverse.</p></div>
 <div class="cols">
  <div class="panel side"><h2 style="margin-top:2px">Neurons on the chart</h2>
- %%CONTROLS%%
  <p class="note">Expand the selection along the wiring:</p>
  <div><button onclick="addRel('down')">+ downstream</button>
  <button onclick="addRel('up')">+ upstream</button></div>
@@ -1158,6 +1157,7 @@ regime of the real-W run at that point (see definitions above).</p></div>
  presynaptic source (upstream) of the currently selected neurons.
  Click again to expand another hop.</p>
  <p class="note">Quick-select — top-5 S pairs:</p><div>%%CHIPS%%</div>
+ %%CONTROLS%%
  </div>
  <div class="panel main">
   <p class="note" style="margin-top:2px">Representative run:
