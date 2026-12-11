@@ -28,6 +28,22 @@ partners FB[45] + PF/NR + PFL[23], pre+post, >3 synapses;
     sources of the current selection; repeatable for 2-hop
     expansion. Stored traces downsampled to 1 point / 4 ms,
     rounded to 0.1 mV, to keep the 417-neuron dashboard usable.
+  * PCI GRID (Saul, 2026-12-10): a simulation-analogue
+    Perturbational Complexity Index, one value per gain x drive
+    grid point, shown in its own panel beside the regime map —
+    deliberately the ONLY PCI number in the dashboard (no PCI
+    column in the perturbation table: a second PCI number would
+    need its relation to the grid explained). Perturbation = the
+    existing FB5U pulse at 2000 ms in each real-W sweep run;
+    readout = the 166 acetylcholine neurons only (the
+    Bruno-facing readout: cholinergic recordings). Voltage
+    binarised per neuron against its 500-2000 ms baseline
+    (bin mean > baseline mean + k*SD, k = 2, 4 ms bins, response
+    window 2000-3000 ms), Lempel-Ziv (LZ76) phrase count of the
+    binary matrix flattened neuron-by-neuron, Casali-style
+    normalisation by L*H/log2(L*H). Threshold/bin-width
+    sensitivity (k in {1.5, 3}, bins {2, 8} ms) goes to the
+    sweep CSV only. See codex entry [15].
 
 Everything else — bump over hDeltaH columns C1-C8, sweep grid,
 episode protocol, readouts (raw + activity-gated Spearman),
@@ -258,6 +274,15 @@ EP_GRID = [(10.0, 6.0), (10.0, 10.0), (10.0, 16.0),
 
 LOCKED_COH = 0.98    # regime threshold: mean pair coherence >= -> locked
 SILENT_HZ = 1.0      # regime threshold: mean rate < -> silent
+
+# PCI grid (Saul, 2026-12-10; codex [15]): simulation-analogue
+# Perturbational Complexity Index per sweep grid point, real W only.
+# Perturbation = the FB5U pulse at PULSE_T; readout = ACh neurons
+# only; binarise bin-mean voltage against the STEADY baseline.
+PCI_K = 2.0                       # headline threshold, baseline SDs
+PCI_BIN_MS = 4.0                  # headline time bin
+PCI_RESP = (PULSE_T, T_TOTAL)     # response window: 2000-3000 ms
+PCI_SENS = [(1.5, 4.0), (3.0, 4.0), (2.0, 2.0), (2.0, 8.0)]  # (k, bin) CSV only
 
 
 # --------------------------------------------------------------------- data
@@ -684,6 +709,112 @@ def classify_regime(mean_rate, mean_coh):
     return "partial"
 
 
+# --------------------------------------------------------------------- PCI
+def lz76_complexity(s):
+    """LZ76 phrase count of a bytes object of 0/1 values (Kaspar &
+    Schuster parsing): scan left to right; the current phrase ends
+    at the first point where it no longer occurs in the prefix
+    before its last symbol. Implemented with a suffix automaton
+    over the whole string plus each state's minimum occurrence
+    end-position: phrase Q = s[start:i+1] occurs in s[:i] iff the
+    automaton has a transition for Q and that state's earliest
+    occurrence ends at or before i-1. O(len(s)); the naive
+    re-walk is far too slow on near-silent (mostly-zero) matrices,
+    where phrases run to thousands of bits. Verified against the
+    brute-force substring search on random and structured strings
+    (2026-12-10)."""
+    nxt = [{}]           # transitions per state
+    link = [-1]          # suffix link
+    length = [0]         # longest string of the state
+    min_end = [10 ** 9]  # earliest occurrence end-position
+    last = 0
+    for i, c in enumerate(s):
+        cur = len(nxt)
+        nxt.append({})
+        link.append(0)
+        length.append(length[last] + 1)
+        min_end.append(i)
+        p = last
+        while p != -1 and c not in nxt[p]:
+            nxt[p][c] = cur
+            p = link[p]
+        if p == -1:
+            link[cur] = 0
+        else:
+            q = nxt[p][c]
+            if length[p] + 1 == length[q]:
+                link[cur] = q
+            else:
+                clone = len(nxt)
+                nxt.append(dict(nxt[q]))
+                link.append(link[q])
+                length.append(length[p] + 1)
+                min_end.append(10 ** 9)
+                while p != -1 and nxt[p].get(c) == q:
+                    nxt[p][c] = clone
+                    p = link[p]
+                link[q] = link[cur] = clone
+        last = cur
+    # Propagate min_end over suffix links, longest states first.
+    for v in sorted(range(len(nxt)), key=lambda v: -length[v]):
+        p = link[v]
+        if p >= 0 and min_end[v] < min_end[p]:
+            min_end[p] = min_end[v]
+    count = 0
+    state = 0
+    for i, c in enumerate(s):
+        ns = nxt[state].get(c)
+        if ns is None or min_end[ns] > i - 1:
+            count += 1
+            state = 0
+        else:
+            state = ns
+    if state != 0:
+        count += 1
+    return count
+
+
+def pci_from_trace(v_trace, ach_idx, k=PCI_K, bin_ms=PCI_BIN_MS):
+    """Simulation-analogue PCI of one sweep run (codex [15]).
+
+    Readout: the ACh neurons' voltage traces. Baseline = STEADY
+    window (500-2000 ms), response = PCI_RESP (2000-3000 ms, from
+    the FB5U pulse onset to run end). Both windows are cut into
+    bin_ms bins; a neuron is ACTIVE in a response bin when its
+    bin-mean voltage exceeds its baseline bin-mean mean + k times
+    its baseline bin-mean SD (population SD over baseline bins).
+    The binary matrix is flattened neuron-by-neuron (each neuron's
+    binary time series concatenated), LZ76 phrase count c, Casali
+    normalisation PCI = c / c_max with c_max = L*H/log2(L*H),
+    L = total bits, H = binary entropy of the matrix density.
+    Density 0 or 1 (or L*H <= 1) -> PCI 0.
+    Returns (pci, density)."""
+    spb = int(bin_ms / DT)
+    base = v_trace[ach_idx][:, int(STEADY[0] / DT):int(STEADY[1] / DT)]
+    resp = v_trace[ach_idx][:, int(PCI_RESP[0] / DT):int(PCI_RESP[1] / DT)]
+    # Trim each window to whole bins (the 1500 ms baseline leaves a
+    # 4 ms remainder at 8 ms bins; headline 4 ms bins divide exactly).
+    base = base[:, :base.shape[1] // spb * spb]
+    resp = resp[:, :resp.shape[1] // spb * spb]
+    bb = base.reshape(len(ach_idx), -1, spb).mean(axis=2)
+    rb = resp.reshape(len(ach_idx), -1, spb).mean(axis=2)
+    mu = bb.mean(axis=1, keepdims=True)
+    sd = bb.std(axis=1, keepdims=True)
+    binary = rb > mu + k * sd
+    density = float(binary.mean())
+    L = binary.size
+    if density <= 0.0 or density >= 1.0:
+        return 0.0, density
+    H = (-density * math.log2(density)
+         - (1.0 - density) * math.log2(1.0 - density))
+    if L * H <= 1.0:
+        return 0.0, density
+    bits = binary.astype(np.uint8).tobytes()  # row-major: neuron-by-neuron
+    c = lz76_complexity(bits)
+    c_max = L * H / math.log2(L * H)
+    return c / c_max, density
+
+
 # --------------------------------------------------------------------- regime map
 BG = "#1E1E1E"; INK = "#D4D4D4"; MUT = "#9A9A9A"; GRID = "#3A3A3A"
 BLUE = "#569CD6"; TEAL = "#4EC9B0"; PUR = "#C586C0"; YEL = "#DCDCAA"
@@ -1071,6 +1202,74 @@ CODEX = [
      "Target vs non-target contrast is the specificity test — a "
      "real b-modulation effect moves targets and leaves "
      "non-targets put."),
+    ("PCI grid (perturbational complexity, simulation analogue)",
+     ["<math><mrow><msub><mi>x</mi><mi>j</mi></msub><mo>(</mo>"
+      "<mi>t</mi><mo>)</mo><mo>=</mo><mn>1</mn>"
+      "<mtext>&nbsp;iff&nbsp;</mtext>"
+      "<mtext>mean&nbsp;</mtext><msub><mi>v</mi><mi>j</mi></msub>"
+      "<mtext>&nbsp;in&nbsp;bin&nbsp;</mtext><mi>t</mi><mo>&gt;</mo>"
+      "<msub><mi>μ</mi><mi>j</mi></msub><mo>+</mo><mi>k</mi>"
+      "<msub><mi>σ</mi><mi>j</mi></msub></mrow></math>",
+      "<math><mrow><msub><mi>μ</mi><mi>j</mi></msub><mo>,</mo>"
+      "<mtext>&nbsp;</mtext><msub><mi>σ</mi><mi>j</mi></msub>"
+      "<mtext>&nbsp;from&nbsp;baseline&nbsp;bins&nbsp;"
+      "500–2000&nbsp;ms;&nbsp;</mtext><mi>k</mi><mo>=</mo><mn>2</mn>"
+      "<mtext>,&nbsp;bin&nbsp;</mtext><mn>4</mn>"
+      "<mtext>&nbsp;ms</mtext></mrow></math>",
+      "<math><mrow><mtext>response&nbsp;2000–3000&nbsp;ms&nbsp;"
+      "(FB5U&nbsp;pulse&nbsp;onset&nbsp;to&nbsp;run&nbsp;end);&nbsp;"
+      "166&nbsp;ACh&nbsp;neurons&nbsp;×&nbsp;250&nbsp;bins</mtext>"
+      "</mrow></math>",
+      "<math><mrow><mi>p</mi><mo>=</mo>"
+      "<mtext>density&nbsp;of&nbsp;1s</mtext><mo>,</mo>"
+      "<mtext>&nbsp;&nbsp;</mtext><mi>H</mi><mo>=</mo><mo>−</mo>"
+      "<mi>p</mi><msub><mi>log</mi><mn>2</mn></msub><mi>p</mi>"
+      "<mo>−</mo><mo>(</mo><mn>1</mn><mo>−</mo><mi>p</mi><mo>)</mo>"
+      "<msub><mi>log</mi><mn>2</mn></msub><mo>(</mo><mn>1</mn>"
+      "<mo>−</mo><mi>p</mi><mo>)</mo></mrow></math>",
+      "<math><mrow><mi>L</mi><mo>=</mo><mn>166</mn><mo>×</mo>"
+      "<mn>250</mn><mo>=</mo><mn>41500</mn>"
+      "<mtext>&nbsp;bits,&nbsp;flattened&nbsp;neuron-by-neuron</mtext>"
+      "</mrow></math>",
+      "<math><mrow><mi>c</mi><mo>=</mo>"
+      "<mtext>LZ76&nbsp;phrase&nbsp;count</mtext><mo>,</mo>"
+      "<mtext>&nbsp;&nbsp;</mtext>"
+      "<msub><mi>c</mi><mtext>max</mtext></msub><mo>=</mo>"
+      "<mfrac><mrow><mi>L</mi><mi>H</mi></mrow>"
+      "<mrow><msub><mi>log</mi><mn>2</mn></msub><mo>(</mo>"
+      "<mi>L</mi><mi>H</mi><mo>)</mo></mrow></mfrac></mrow></math>",
+      "<math><mrow><mtext>PCI</mtext><mo>=</mo>"
+      "<mfrac><mi>c</mi>"
+      "<msub><mi>c</mi><mtext>max</mtext></msub></mfrac>"
+      "<mtext>&nbsp;(density&nbsp;0&nbsp;or&nbsp;1&nbsp;⇒&nbsp;"
+      "PCI&nbsp;=&nbsp;0)</mtext></mrow></math>"],
+     "One PCI value per gain × drive grid point, from that point's "
+     "real-W sweep run: the perturbation is the FB5U pulse at "
+     "2000 ms, the readout is the 166 acetylcholine neurons only "
+     "(the cholinergic population a recording can see; the other "
+     "251 neurons are simulated but not read out here). Each "
+     "neuron's voltage is binarised against its own baseline: "
+     "active in a 4 ms response bin when the bin-mean voltage "
+     "exceeds the baseline bin-mean mean μ plus k = 2 baseline "
+     "SDs σ (population SD over the 500–2000 ms baseline bins). "
+     "The binary matrix is flattened neuron-by-neuron and "
+     "compressed with Lempel-Ziv (LZ76): c counts the distinct "
+     "phrases in the parsing, and the Casali normalisation "
+     "divides by the theoretical maximum phrase count for a "
+     "matrix of this size and density. High PCI = the pulse "
+     "response is widespread and varied; low PCI = it dies "
+     "locally or everything does the same thing. This is a "
+     "SIMULATION ANALOGUE of the clinical PCI (Casali et al.), "
+     "not the clinical index: no source modelling, ground-truth "
+     "neurons instead of electrodes, and a 10 ms current pulse "
+     "instead of TMS. Caveat: where the baseline is silent, σ "
+     "≈ 0 and binarisation is nearly trivial — almost any "
+     "depolarisation counts as active — so PCI there can "
+     "saturate or mostly measure ignition size; the grid exists "
+     "to show where PCI actually discriminates. Threshold and "
+     "bin-width sensitivity (k = 1.5, 3; bins 2, 8 ms) is in "
+     "phase5-sim-v8-sweep.csv, not the dashboard: this grid is "
+     "deliberately the only PCI number shown."),
 ]
 
 
@@ -1136,7 +1335,7 @@ DASH_TEMPLATE = """<!DOCTYPE html>
  table.pairs td:nth-child(9),table.pairs th:nth-child(9){color:#569CD6}
  table.pairs td:nth-child(10),table.pairs th:nth-child(10){color:#F44747}
 </style></head><body>
-<h1>Phase 5 simulator v8 — v7 protocol on the 417-neuron prepost3 dataset</h1>
+<h1 id="top">Phase 5 simulator v8 — v7 protocol on the 417-neuron prepost3 dataset</h1>
 <p class="sub">%%HEADER%%</p>
 <div class="panel"><h2 style="margin-top:2px">Parameters, network accounting &amp; definitions</h2>
 <p class="note">%%PARAMS%%</p></div>
@@ -1144,6 +1343,17 @@ DASH_TEMPLATE = """<!DOCTYPE html>
 %%REGIME_TABLE%%
 <p class="note">Rows: coupling gain γ%%FN:4%%. Columns: input drive%%FN:5%%. Cell colour =
 regime of the real-W run at that point (see definitions above).</p></div>
+<div class="panel"><h2 style="margin-top:2px">PCI grid — perturbational complexity per grid point (ACh readout)%%FN:15%%</h2>
+%%PCI_TABLE%%
+<p class="note">Rows: coupling gain γ. Columns: input drive. Cell = PCI of
+that grid point's real-W sweep run: perturbation = the FB5U pulse at
+2000 ms, readout = the 166 acetylcholine neurons only, voltage binarised
+against each neuron's 500–2000 ms baseline (k = 2 SD, 4 ms bins), response
+window 2000–3000 ms, Lempel-Ziv complexity with Casali normalisation.
+Background intensity scales with PCI (dark = low, purple = high); the
+coloured left border is the regime from the map above (grey = silent,
+teal = partial, purple = locked). Simulation analogue
+of PCI, not the clinical index — see codex [15].</p></div>
 <div class="panel"><h2 style="margin-top:2px">Perturbation episodes — stimulating the monoamine neurons one by one%%FN:6,14%%</h2>
 <p class="note">%%PERT_NOTE%%</p>
 %%PERT_TABLE%%
@@ -1349,6 +1559,34 @@ def build_dashboard(path, names, classes, provenance, params_text, headline,
         rt.append("</tr>")
     rt.append("</table>")
 
+    # PCI grid as an HTML table: same axes as the regime map; cell =
+    # PCI (2 decimals), background intensity scaled to the PCI range
+    # (dark -> purple), regime kept visible as a coloured left border.
+    pci_vals = [grid[(g, d)]["pci"] for g in g_rows for d in d_cols]
+    pci_lo, pci_hi = min(pci_vals), max(pci_vals)
+
+    def pci_bg(v):
+        t = 0.0 if pci_hi == pci_lo else (v - pci_lo) / (pci_hi - pci_lo)
+        lo = (0x23, 0x23, 0x26)
+        hi = (0xC5, 0x86, 0xC0)
+        rgb = tuple(round(lo[i] + t * (hi[i] - lo[i])) for i in range(3))
+        return "#%02X%02X%02X" % rgb, t
+
+    pct = ['<table><tr><th>gain \\ drive</th>' +
+           "".join(f"<th>{d:g}</th>" for d in d_cols) + "</tr>"]
+    for g in g_rows:
+        pct.append(f"<tr><th>{g:g}</th>")
+        for d in d_cols:
+            r = grid[(g, d)]
+            bg, t = pci_bg(r["pci"])
+            ink = "#1E1E1E" if t > 0.55 else "#D4D4D4"
+            pct.append(
+                f'<td class="regime" style="background:{bg};color:{ink};'
+                f'border-left:5px solid {REGIME_COLORS[r["regime"]]}">'
+                f'{r["pci"]:.2f}</td>')
+        pct.append("</tr>")
+    pct.append("</table>")
+
     # Perturbation summary table.
     pt = ['<table class="sortable"><tr><th>perturbed neuron</th>'
           f'<th>Δb{fn(6)}</th>'
@@ -1415,7 +1653,9 @@ def build_dashboard(path, names, classes, provenance, params_text, headline,
     for n, (title, eqs, gloss) in enumerate(CODEX, 1):
         eq_html = "".join(f'<div class="eqline">{e}</div>' for e in eqs)
         codex_rows.append(
-            f'<tr id="eq{n}"><td>[{n}]</td>'
+            f'<tr id="eq{n}"><td>[{n}]<br>'
+            f'<a class="fn" href="#top" '
+            f'onclick="history.back();return false">&#8593; return</a></td>'
             f'<td style="width:42%"><b>{title}</b>{eq_html}</td>'
             f'<td>{gloss}</td></tr>')
     codex_rows.append('</table>')
@@ -1424,6 +1664,7 @@ def build_dashboard(path, names, classes, provenance, params_text, headline,
             .replace("%%HEADER%%", headline + " " + fn(9, 12, 13))
             .replace("%%PARAMS%%", params_text)
             .replace("%%REGIME_TABLE%%", "\n".join(rt))
+            .replace("%%PCI_TABLE%%", "\n".join(pct))
             .replace("%%PERT_NOTE%%", pert_note)
             .replace("%%PERT_TABLE%%", "\n".join(pt))
             .replace("%%CONTROLS%%", "\n".join(controls))
@@ -1523,6 +1764,11 @@ def main():
           f"{len(rp['pairs'])}")
 
     C_shuf = shuffled_coupling(C, seed=7)
+    # PCI readout subset: acetylcholine neurons only (codex [15]).
+    ach_idx = [i for i, n in enumerate(names)
+               if classes[n] == "acetylcholine"]
+    print(f"PCI readout: {len(ach_idx)} acetylcholine neurons of "
+          f"{len(names)}")
 
     # ------------------------------------------------------------- main sweep
     import time
@@ -1531,7 +1777,13 @@ def main():
     for gain in gains:
         for drive in drives:
             real = analyse_run(C, gain, drive, driven, pulse_idx,
-                               pair_ij, li, drive_weights=BUMP_W)
+                               pair_ij, li, want_trace=True,
+                               drive_weights=BUMP_W)
+            pci, pci_density = pci_from_trace(real["v_trace"], ach_idx)
+            pci_sens = {(k, b): pci_from_trace(real["v_trace"], ach_idx,
+                                               k=k, bin_ms=b)[0]
+                        for (k, b) in PCI_SENS}
+            del real["v_trace"], real["spikes"]
             shuf = analyse_run(C_shuf, gain, drive, driven, pulse_idx,
                                pair_ij, li, drive_weights=BUMP_W)
             if np.any(np.isfinite(real["coh"])):
@@ -1557,6 +1809,7 @@ def main():
                                          if gate.sum() >= 5
                                          else float("nan")),
                        n_gated=int(gate.sum()),
+                       pci=pci, pci_density=pci_density, pci_sens=pci_sens,
                        coh=real["coh"], coh_shuf=shuf["coh"],
                        rates=real["rates"], pert=real["pert"])
             grid[(gain, drive)] = row
@@ -1567,7 +1820,8 @@ def main():
                   f"rho(S) real {fmt(row['rho_S_real'])} / shuf "
                   f"{fmt(row['rho_S_shuf'])}; gated ({row['n_gated']} "
                   f"pairs) {fmt(row['rho_S_gated'])} / "
-                  f"{fmt(row['rho_S_gated_shuf'])}")
+                  f"{fmt(row['rho_S_gated_shuf'])}; "
+                  f"PCI {pci:.3f} (density {pci_density:.3f})")
     print(f"main sweep (DELTA_B = 0): {len(grid)} points in "
           f"{time.time() - t_start:.0f} s")
 
@@ -1874,7 +2128,10 @@ def main():
                     "network_f0_hz", "mean_coherence", "coherence_spread_iqr",
                     "spearman_S_real", "spearman_S_shuffled",
                     "spearman_G_real", "spearman_S_gated_real",
-                    "spearman_S_gated_shuffled", "n_gated_pairs"])
+                    "spearman_S_gated_shuffled", "n_gated_pairs",
+                    "pci_ach_k2_bin4ms", "pci_ach_density",
+                    "pci_ach_k1p5_bin4ms", "pci_ach_k3_bin4ms",
+                    "pci_ach_k2_bin2ms", "pci_ach_k2_bin8ms"])
         for gain in gains:
             for drive in drives:
                 r = grid[(gain, drive)]
@@ -1883,7 +2140,12 @@ def main():
                             fmt(r["mean_coh"], 4), fmt(r["spread"], 4),
                             fmt(r["rho_S_real"]), fmt(r["rho_S_shuf"]),
                             fmt(r["rho_G_real"]), fmt(r["rho_S_gated"]),
-                            fmt(r["rho_S_gated_shuf"]), r["n_gated"]])
+                            fmt(r["rho_S_gated_shuf"]), r["n_gated"],
+                            fmt(r["pci"], 4), fmt(r["pci_density"], 4),
+                            fmt(r["pci_sens"][(1.5, 4.0)], 4),
+                            fmt(r["pci_sens"][(3.0, 4.0)], 4),
+                            fmt(r["pci_sens"][(2.0, 2.0)], 4),
+                            fmt(r["pci_sens"][(2.0, 8.0)], 4)])
     print(f"wrote {sweep_path} ({len(grid)} rows)")
 
     pairs_path = os.path.join(OUTDIR, "phase5-sim-v8-pairs.csv")
@@ -1990,7 +2252,11 @@ def main():
         "(45 of them PFR_a/PFR_b dopamine) modulate b if recruited "
         "but are not stimulated. Stored dashboard traces are "
         "downsampled to 1 point / 4 ms, rounded to 0.1 mV; all "
-        "analysis used the full 0.5 ms traces.")
+        "analysis used the full 0.5 ms traces. PCI GRID" + fn(15)
+        + ": one simulation-analogue perturbational complexity "
+        "value per sweep grid point (real W), FB5U pulse as the "
+        "perturbation, 166 ACh neurons as the readout; the only "
+        "PCI number in this dashboard.")
     pert_note = (
         "Each episode stimulates ONE FB4Y instance (+10 current "
         "units, 1500–2500 ms) and reads the f0 / damping shifts of its "
