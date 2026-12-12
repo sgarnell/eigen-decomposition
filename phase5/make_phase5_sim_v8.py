@@ -1519,7 +1519,8 @@ document.querySelectorAll('table.sortable').forEach(tbl=>{
 
 def build_dashboard(path, names, classes, provenance, params_text, headline,
                     pair_basis, pair_rows, grid, rep_runs, top5_pairs,
-                    pert_note, pert_summary, n_pairs_total, adjacency=None):
+                    pert_note, pert_summary, n_pairs_total, adjacency=None,
+                    input_idx=None, input_weights=None):
     groups = {}
     for i, name in enumerate(names):
         groups.setdefault(classes[name], []).append(i)
@@ -1530,6 +1531,9 @@ def build_dashboard(path, names, classes, provenance, params_text, headline,
                         f'<button onclick="setClass(\'{cls}\',false)">none</button>')
         for i in members:
             mark = " *assumed" if provenance[names[i]] == "assumed" else ""
+            if input_idx and i in input_idx:
+                w = input_weights[input_idx.index(i)]
+                mark += f' <b style="color:#DCDCAA">[steady input, bump w={w:.2f}]</b>'
             controls.append(
                 f'<label><input type="checkbox" data-n="{i}" checked> '
                 f'<span style="color:{PALETTE[i % len(PALETTE)]}">■</span> '
@@ -1541,6 +1545,9 @@ def build_dashboard(path, names, classes, provenance, params_text, headline,
         a, b = li[r["a"]], li[r["b"]]
         chips.append(f'<button class="chip" onclick="setSel([{a},{b}])">'
                      f'S#{r["S_rank"]} {r["pair"]}</button>')
+    if input_idx:
+        chips.append(f'<button class="chip" onclick="setSel({list(input_idx)})">'
+                     f'steady input neurons (bump, {len(input_idx)})</button>')
     chips.append('<button onclick="setSel(DATA.neurons.map((_,i)=>i))">all neurons</button>')
     chips.append('<button onclick="setSel([])">none</button>')
 
@@ -2188,6 +2195,12 @@ def main():
         print(f"wrote {png_path}")
 
     params_text = (
+        f"STEADY INPUT: {len(input_names)} neurons receive tonic bump "
+        f"drive for the whole run — {', '.join(input_names)} with bump "
+        f"weights {[round(float(w), 2) for w in BUMP_W]} (peak = drive "
+        "value). No other neuron receives external input. They are "
+        "marked [steady input] in the neuron list and selectable via "
+        "the 'steady input neurons' quick-select chip. "
         "Model: Izhikevich simple model, regular-spiking parameters for "
         "every neuron (a=0.02, b=0.2 baseline, c=−65, d=8)" + fn(3)
         + " — integrators "
@@ -2309,7 +2322,9 @@ def main():
          f"reads 1.000 without any synchrony, so ranking them would "
          f"swamp the table." + standout_note),
         pair_rows, grid, rep_runs, pair_rows[:5], pert_note, pert_summary,
-        len(rp["pairs"]), adjacency=adjacency)
+        len(rp["pairs"]), adjacency=adjacency,
+        input_idx=[int(i) for i in driven],
+        input_weights=[float(w) for w in BUMP_W])
     print(f"wrote {html_path} ({nbytes} bytes)")
     print(f"total elapsed: {time.time() - t_start:.0f} s")
     return 0
