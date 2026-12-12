@@ -1620,10 +1620,21 @@ def build_dashboard(path, names, classes, provenance, params_text, headline,
             f'<th>standout fraction{fn(10)}</th>'
             f'<th>mean coherence rank{fn(10)}</th>'
             f'<th>mean coherence{fn(8)}</th></tr>']
+    input_names_set = {names[i] for i in (input_idx or [])}
     for r in pair_rows:
         silent = r["n_gated"] == 0
+        has_input = r["a"] in input_names_set or r["b"] in input_names_set
+        both_input = r["a"] in input_names_set and r["b"] in input_names_set
         style = ' class="silent" style="opacity:.45"' if silent else ''
+        if has_input:
+            bg = "rgba(78,201,176,.28)" if both_input else "rgba(78,201,176,.14)"
+            style = (f' class="{"silent " if silent else ""}input-pair" '
+                     f'style="background:{bg}'
+                     f'{";opacity:.45" if silent else ""}"')
         label = r["pair"] + (' (silent)' if silent else '')
+        if has_input:
+            tag = "both steady input" if both_input else "one steady input"
+            label += f' <span style="color:#4EC9B0">[{tag}]</span>'
         qtab.append(f'<tr{style}><td>{label}</td><td>{r["S_post"]:.3f}</td>'
                     f'<td>{r["S_rank"]}</td><td>{r["G"]:.3f}</td>'
                     f'<td>{r["E_post"]:.3f}</td>'
