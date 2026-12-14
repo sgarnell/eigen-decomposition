@@ -48,7 +48,16 @@ network accounting, regime map + PCI grid, 15-entry codex) and
 multi-run combined statistics over selected history runs (pairs
 table). The static v8 dashboard remains the declared-protocol
 record; numbers combined here always print their exact run
-selection. Each saved run JSON stores per-neuron rates and
+selection. Input channels (2026-12-14, Saul, Option C hybrid):
+the tonic input set is a named channel from input_channels.json
+(explicit neuron name lists, vetted; beside this script, ./data/,
+or the --data-dir folder; seeded on first run). Parser rules in
+this script are discovery heuristics ONLY: the dataset browser
+groups names by family, and "add as channel" resolves the explicit
+list once and writes it to the file. Runs never parse names, so a
+new dataset cannot break the simulator — a channel whose neurons
+are absent is listed as disabled with the missing names.
+Each saved run JSON stores per-neuron rates and
 per-reciprocal-pair coherence, so combining is arithmetic on
 stored values; old run files are backfilled by one re-run.
 """
@@ -140,7 +149,9 @@ FB4Y_NAMES = ["FB4Y(EB/NO1)_L_1", "FB4Y(EB/NO1)_L_2",
 DEFAULT_CONFIG = dict(
     gain=20.0, drive=10.0, delta_b=0.0,
     noise_sigma=0.0, noise_seed=1,
-    input_mode="bump",            # bump | flat | none
+    channel="hDeltaH bump",       # input channel name ("none" = no input)
+    channel_profile="bump",       # bump | flat | none (from the channel)
+    channel_neurons=None,         # resolved explicit list (self-describing)
     bump_centre=4.5,              # column units; 4.5 = between C4 and C5
     bump_sigma=1.5,               # column units
     two_patch="off",              # off | max | sum
@@ -237,6 +248,137 @@ def family_of(name):
     return base
 
 
+# ------------------------------------------- input channels (Option C)
+# Parser rules are DISCOVERY HEURISTICS ONLY (Saul, 2026-12-14):
+# they group dataset names into families for the read-only browser.
+# "Add as channel" resolves the explicit neuron list ONCE and writes
+# it to input_channels.json; runs never parse names. A wrong rule
+# shows up as a visibly wrong list before any run depends on it.
+# Maintenance loop: delete the bad channel, fix that family's rule
+# below, re-add. Adding a family = adding one row. Rules are tried
+# in order; first match wins; no match -> "unparsed" group (visible,
+# never silently mis-grouped). Each rule: (rule_id, regex with one
+# capture group = family name).
+PARSER_RULES = [
+    ("hDelta", r"^(hDelta[A-Z])_"),                    # hDeltaH_07_C4_1
+    ("FB",     r"^(FB\d+[A-Z]+)(?:\([^)]*\))?_"),     # FB4Y(EB/NO1)_L_1 -> FB4Y
+    ("PFR",    r"^(PFR)(?:_[a-z])?(?:\([^)]*\))?_"),   # PFR_a(PB11a)_L1_.. -> PFR
+    ("PFL",    r"^(PFL\d+)(?:\([^)]*\))?_"),          # PFL3(PB12c)_.. -> PFL3
+    ("PFN",    r"^(PFN[a-z])(?:\([^)]*\))?_"),         # PFNd(PB04)_.. -> PFNd
+    ("generic", r"^([A-Za-z][A-Za-z0-9]*)_"),           # fallback prefix
+]
+_PARSER_COMPILED = [(rid, re.compile(rx)) for rid, rx in PARSER_RULES]
+
+
+def parse_family(name):
+    """(family, rule_id) for a neuron name, or (None, None)."""
+    for rid, rx in _PARSER_COMPILED:
+        m = rx.match(name)
+        if m:
+            return m.group(1), rid
+    return None, None
+
+
+def dataset_families(names):
+    """Browser grouping: [{family, rule, neurons:[...]}] + unparsed.
+    hDeltaH sorted by column (bump order); others alphabetical."""
+    groups = {}
+    unparsed = []
+    for nm in names:
+        fam, rid = parse_family(nm)
+        if fam is None:
+            unparsed.append(nm)
+        else:
+            g = groups.setdefault(fam, dict(family=fam, rule=rid,
+                                            neurons=[]))
+            g["neurons"].append(nm)
+    for g in groups.values():
+        if g["family"] == "hDeltaH":
+            g["neurons"].sort(
+                key=lambda nm: int(re.search(r"_C(\d+)_", nm).group(1))
+                if re.search(r"_C(\d+)_", nm) else 99)
+        else:
+            g["neurons"].sort()
+    out = [groups[k] for k in sorted(groups)]
+    if unparsed:
+        out.append(dict(family="unparsed", rule=None,
+                        neurons=sorted(unparsed)))
+    return out
+
+
+# Seed channels: explicit lists resolved from the loaded dataset by
+# the parser at first creation (never hard-coded name lists).
+SEED_CHANNELS = [("hDeltaH bump", "hDeltaH", "bump"),
+                 ("hDeltaH flat", "hDeltaH", "flat"),
+                 ("hDeltaA flat", "hDeltaA", "flat"),
+                 ("hDeltaI flat", "hDeltaI", "flat"),
+                 ("PFR flat", "PFR", "flat"),
+                 ("FB4Y flat", "FB4Y", "flat")]
+
+
+def seed_channels(names):
+    fams = {g["family"]: g for g in dataset_families(names)}
+    today = time.strftime("%Y-%m-%d")
+    out = []
+    for cname, fam, profile in SEED_CHANNELS:
+        g = fams.get(fam, dict(rule="seed", neurons=[]))
+        out.append(dict(name=cname, neurons=list(g["neurons"]),
+                        profile=profile,
+                        generated_by=f"seed (parser rule {g['rule']})",
+                        added=today,
+                        note="seeded channel; explicit list resolved "
+                             "from the 417-neuron prepost3 dataset"))
+    return out
+
+
+def channels_file_path():
+    """input_channels.json: beside script, ./data/, --data-dir.
+    Returns (path, exists). Creation target is beside the script."""
+    for d in (HERE, os.path.join(HERE, "data"), DATA_DIR):
+        if d:
+            cand = os.path.normpath(os.path.join(d, "input_channels.json"))
+            if os.path.isfile(cand):
+                return cand, True
+    return os.path.join(HERE, "input_channels.json"), False
+
+
+def load_channels(net):
+    """Load (or seed+create) the channels file; annotate each
+    channel with missing neurons vs the loaded dataset. A channel
+    with missing neurons is disabled in the UI, never fatal."""
+    path, exists = channels_file_path()
+    if exists:
+        with open(path) as f:
+            channels = json.load(f).get("channels", [])
+    else:
+        channels = seed_channels(net.names)
+        save_channels(path, channels)
+    return path, annotate_channels(net, channels)
+
+
+def annotate_channels(net, channels):
+    out = []
+    for ch in channels:
+        ch = dict(ch)
+        ch["missing"] = [nm for nm in ch.get("neurons", [])
+                         if nm not in net.li]
+        ch["disabled"] = bool(ch["missing"]) or not ch.get("neurons")
+        out.append(ch)
+    return out
+
+
+def save_channels(path, channels):
+    clean = [dict(name=ch["name"], neurons=list(ch["neurons"]),
+                  profile=ch["profile"],
+                  generated_by=ch.get("generated_by", "manual"),
+                  added=ch.get("added", time.strftime("%Y-%m-%d")),
+                  note=ch.get("note", ""))
+             for ch in channels]
+    with open(path, "w") as f:
+        json.dump(dict(channels=clean), f, indent=1)
+    return clean
+
+
 # -------------------------------------------------------------- simulator
 def run_network(net, cfg, driven_idx, drive_weights, pert_idx):
     """One 3000 ms Izhikevich run (v8 core + optional Gaussian noise).
@@ -289,24 +431,40 @@ def run_network(net, cfg, driven_idx, drive_weights, pert_idx):
 
 
 def drive_profile(net, cfg):
-    """(driven_idx, weights) for the chosen input mode.
+    """(driven_idx, weights) for the chosen input channel.
 
-    Bump weights are peak-normalised (drive = peak current, as v8)
-    in every bump variant, including two-patch.
+    The channel is an explicit neuron name list (resolved when the
+    channel was created, never parsed at run time). Profile flat =
+    weight 1 each; bump = Gaussian over column tags (_C<n>_) when
+    every neuron has one, else over list order (position 1..n);
+    weights peak-normalised (drive = peak current, as v8) in every
+    bump variant. Two-patch applies only when every column has a
+    PATCH_POSITIONS entry (the hDeltaH channel); otherwise the
+    plain Gaussian is used.
     """
-    if cfg["input_mode"] == "none":
+    names = cfg.get("channel_neurons") or []
+    if cfg.get("channel_profile") == "none" or not names:
         return [], np.zeros(0)
-    names = net.hdelta_h
+    missing = [nm for nm in names if nm not in net.li]
+    if missing:
+        raise ValueError(
+            f"input channel {cfg.get('channel')!r} names neurons "
+            f"absent from this dataset: {', '.join(missing)}")
     driven = [net.li[nm] for nm in names]
-    if cfg["input_mode"] == "flat":
+    if cfg["channel_profile"] == "flat":
         return driven, np.ones(len(names))
     centre, sigma = cfg["bump_centre"], max(cfg["bump_sigma"], 0.05)
-    cols = [int(re.search(r"_C(\d+)_", nm).group(1)) for nm in names]
+    col_tags = [re.search(r"_C(\d+)_", nm) for nm in names]
+    if all(col_tags):
+        cols = [int(m.group(1)) for m in col_tags]
+    else:
+        cols = list(range(1, len(names) + 1))
 
     def gauss(x):
         return math.exp(-((x - centre) ** 2) / (2.0 * sigma ** 2))
 
-    if cfg["two_patch"] == "off":
+    if cfg["two_patch"] == "off" or not all(
+            c in PATCH_POSITIONS for c in cols):
         w = np.array([gauss(c) for c in cols])
     else:
         w = []
@@ -483,8 +641,39 @@ def sanitise_config(raw):
         cfg["noise_seed"] = int(cfg["noise_seed"])
     except (TypeError, ValueError):
         cfg["noise_seed"] = 1
-    if cfg["input_mode"] not in ("bump", "flat", "none"):
-        cfg["input_mode"] = "bump"
+    # input channel: legacy configs (input_mode) map to seeded
+    # channels; explicit channel_neurons in a saved config win, so
+    # old runs stay viewable even if the channel is later deleted.
+    if isinstance(raw, dict) and "channel" not in raw \
+            and raw.get("input_mode") in ("bump", "flat", "none"):
+        cfg["channel"] = {"bump": "hDeltaH bump",
+                          "flat": "hDeltaH flat",
+                          "none": "none"}[raw["input_mode"]]
+        cfg["channel_neurons"] = None
+    if cfg["channel"] == "none":
+        cfg["channel_profile"] = "none"
+        cfg["channel_neurons"] = []
+    elif isinstance(cfg["channel_neurons"], list) and \
+            all(isinstance(x, str) for x in cfg["channel_neurons"]):
+        if cfg["channel_profile"] not in ("bump", "flat"):
+            cfg["channel_profile"] = "flat"
+    else:
+        cfg["channel_neurons"] = None
+        for ch in STATE.get("channels", []):
+            if ch["name"] == cfg["channel"]:
+                cfg["channel_neurons"] = list(ch["neurons"])
+                cfg["channel_profile"] = ch["profile"]
+                break
+        if cfg["channel_neurons"] is None:
+            # unknown channel name: keep the name, no neurons;
+            # execute_run will refuse with a clear message via
+            # drive_profile only if neurons were expected — here
+            # mark profile none so the error surfaces in the UI
+            # selection, not as a silent wrong input.
+            raise ValueError(
+                f"unknown input channel {cfg['channel']!r} — not in "
+                f"input_channels.json and no explicit neuron list "
+                f"in the config")
     if cfg["two_patch"] not in ("off", "max", "sum"):
         cfg["two_patch"] = "off"
     if cfg["pert_mode"] not in ("none", "pulse", "fb4y_single", "fb4y_all"):
@@ -710,6 +899,8 @@ def combine_runs(net, files):
                         drive=r["config"]["drive"],
                         delta_b=r["config"]["delta_b"],
                         pert_mode=r["config"]["pert_mode"],
+                        channel=r["config"].get(
+                            "channel", r["config"].get("input_mode")),
                         backfilled=bool(r.get("backfilled")))
                    for r in recs],
         warnings=(["mixed drives/perturbation modes: coherence ranks "
@@ -801,14 +992,21 @@ PAGE = r"""<!DOCTYPE html>
  <div class="ctl"><label>Background noise σ (Idea B; 0 = off)</label>
   <input type="number" id="noise_sigma" value="0" step="0.5" min="0">
   seed <input type="number" id="noise_seed" value="1" step="1"></div>
- <h2>Input (tonic, whole run)</h2>
- <div class="ctl">
-  <label><input type="radio" name="input_mode" value="bump" checked>
-   Gaussian bump over hDeltaH columns C1 -&gt; C8</label>
-  <label><input type="radio" name="input_mode" value="flat">
-   Flat hDeltaH (all weight 1)</label>
-  <label><input type="radio" name="input_mode" value="none">
-   None</label></div>
+ <h2>Input channel (tonic, whole run)</h2>
+ <div class="ctl"><label>Channel (explicit neuron list from
+  input_channels.json; runs never parse names)</label>
+  <select id="channel" onchange="channelChanged()"></select>
+  <button class="del" onclick="deleteChannel()">delete channel</button>
+  <p class="note" id="channel-info"></p></div>
+ <div class="ctl"><details>
+  <summary><b>Dataset browser</b> (read-only discovery; parser rules
+  group names into families — adding a channel resolves the explicit
+  list once and writes it to input_channels.json)</summary>
+  <p class="note">Bump profile weights by column tag when present,
+  else by list order. If a generated list looks wrong: delete the
+  channel, fix that family's parser rule in the script, re-add.</p>
+  <div id="browser"></div>
+ </details></div>
  <div class="ctl"><label>Bump centre (column units; 4.5 = between C4 and C5)</label>
   <input type="number" id="bump_centre" value="4.5" step="0.25"></div>
  <div class="ctl"><label>Bump width σ (column units)</label>
@@ -821,7 +1019,9 @@ PAGE = r"""<!DOCTYPE html>
    Max of the two patches</label>
   <label><input type="radio" name="two_patch" value="sum">
    Sum of patches, capped at 1</label>
-  <p class="note">Weights peak-normalised in every bump variant
+  <p class="note">Bump centre/width and two-patch apply when the
+  channel profile is bump (two-patch only for hDeltaH columns).
+  Weights peak-normalised in every bump variant
   (drive = peak current, as v8).</p></div>
  <h2>Perturbation (starts 2000 ms, fixed)</h2>
  <div class="ctl">
@@ -917,8 +1117,9 @@ PAGE = r"""<!DOCTYPE html>
   (sigma 1.5 columns, centred between C4 and C5, peak-normalised;
   weights ~ [0.07, 0.26, 0.64, 1.00, 1.00, 0.64, 0.26, 0.07], sum
   3.94 vs 8 flat; drive value = PEAK drive). No other neuron receives
-  external input unless you change the input controls (flat / none /
-  bump centre / width / two-patch are setup-dashboard additions;
+  external input unless you change the input channel (channels are
+  explicit vetted lists in input_channels.json; bump centre / width /
+  two-patch are setup-dashboard additions;
   two-patch positions are approximate/declared).
   Model: Izhikevich simple model, regular-spiking parameters for every
   neuron (a=0.02, b=0.2 baseline, c=-65, d=8) [3] — integrators by
@@ -993,6 +1194,7 @@ PAGE = r"""<!DOCTYPE html>
 const PALETTE = ["#F44747","#4EC9B0","#569CD6","#DCDCAA","#C586C0","#CE9178",
   "#B5CEA8","#FFD700","#FF8000","#00FFFF","#FF00FF","#9CDCFE"];
 let META = null, RUN = null, selected = new Set(), history = [];
+let CHANNELS = [], FAMILIES = [];
 let combineSel = new Set(), COMBINED = null, pairSort = {key:"S_rank",dir:1};
 const REF_GRID = [{"gain": 10.0, "drive": 2.0, "regime": "silent", "pci": 0.0199, "rho": null}, {"gain": 10.0, "drive": 4.0, "regime": "silent", "pci": 0.1907, "rho": 0.09}, {"gain": 10.0, "drive": 6.0, "regime": "silent", "pci": 0.2072, "rho": 0.05}, {"gain": 10.0, "drive": 10.0, "regime": "silent", "pci": 0.1808, "rho": 0.05}, {"gain": 10.0, "drive": 16.0, "regime": "silent", "pci": 0.3563, "rho": 0.06}, {"gain": 20.0, "drive": 2.0, "regime": "silent", "pci": 0.0177, "rho": null}, {"gain": 20.0, "drive": 4.0, "regime": "silent", "pci": 0.1995, "rho": 0.05}, {"gain": 20.0, "drive": 6.0, "regime": "silent", "pci": 0.1543, "rho": 0.06}, {"gain": 20.0, "drive": 10.0, "regime": "silent", "pci": 0.2139, "rho": 0.05}, {"gain": 20.0, "drive": 16.0, "regime": "silent", "pci": 0.3738, "rho": 0.04}, {"gain": 30.0, "drive": 2.0, "regime": "silent", "pci": 0.0175, "rho": null}, {"gain": 30.0, "drive": 4.0, "regime": "silent", "pci": 0.2424, "rho": 0.05}, {"gain": 30.0, "drive": 6.0, "regime": "silent", "pci": 0.2294, "rho": 0.05}, {"gain": 30.0, "drive": 10.0, "regime": "silent", "pci": 0.3117, "rho": 0.05}, {"gain": 30.0, "drive": 16.0, "regime": "silent", "pci": 0.3682, "rho": 0.06}, {"gain": 60.0, "drive": 2.0, "regime": "silent", "pci": 0.0155, "rho": null}, {"gain": 60.0, "drive": 4.0, "regime": "silent", "pci": 0.271, "rho": 0.06}, {"gain": 60.0, "drive": 6.0, "regime": "silent", "pci": 0.2786, "rho": 0.04}, {"gain": 60.0, "drive": 10.0, "regime": "partial", "pci": 0.311, "rho": 0.06}, {"gain": 60.0, "drive": 16.0, "regime": "partial", "pci": 0.351, "rho": 0.07}, {"gain": 100.0, "drive": 2.0, "regime": "silent", "pci": 0.0136, "rho": null}, {"gain": 100.0, "drive": 4.0, "regime": "partial", "pci": 0.3243, "rho": -0.04}, {"gain": 100.0, "drive": 6.0, "regime": "partial", "pci": 0.2597, "rho": 0.0}, {"gain": 100.0, "drive": 10.0, "regime": "partial", "pci": 0.3321, "rho": -0.01}, {"gain": 100.0, "drive": 16.0, "regime": "partial", "pci": 0.347, "rho": 0.01}];
 function renderGrids(){
@@ -1043,6 +1245,91 @@ document.querySelectorAll("input[name=pert_mode]").forEach(r =>
       $("pert_amp").value = 10; $("pert_dur").value = 1000; }
   }));
 
+function channelByName(name){
+  return CHANNELS.find(c => c.name === name) || null;
+}
+function renderChannels(keep){
+  const sel = $("channel");
+  const cur = keep || sel.value || "hDeltaH bump";
+  sel.innerHTML = CHANNELS.map(c =>
+    "<option value='" + c.name.replace(/'/g, "&#39;") + "'" +
+    (c.disabled ? " disabled" : "") + ">" + c.name + " (" +
+    c.neurons.length + " neurons, " + c.profile + ")" +
+    (c.disabled ? " — DISABLED, missing: " +
+      (c.missing.join(", ") || "empty list") : "") +
+    "</option>").join("") +
+    "<option value='none'>none (no tonic input)</option>";
+  sel.value = (cur === "none" || channelByName(cur)) ? cur :
+    (channelByName("hDeltaH bump") ? "hDeltaH bump" : "none");
+  channelChanged();
+}
+function channelChanged(){
+  const name = $("channel").value;
+  if (name === "none"){
+    $("channel-info").textContent = "No tonic input.";
+    return;
+  }
+  const c = channelByName(name);
+  if (!c){ $("channel-info").textContent = ""; return; }
+  $("channel-info").textContent = c.neurons.length + " neurons, " +
+    c.profile + " profile; generated by " + c.generated_by +
+    (c.added ? ", added " + c.added : "") +
+    (c.note ? "; " + c.note : "") +
+    (c.missing && c.missing.length ?
+      "; MISSING from this dataset: " + c.missing.join(", ") : "") +
+    ". Neurons: " + c.neurons.join(", ");
+}
+async function addChannel(fi, profile){
+  const fam = FAMILIES[fi];
+  const name = prompt("Name for the new channel (" + fam.neurons.length +
+    " neurons, " + profile + " profile)?",
+    fam.family + " " + profile);
+  if (!name) return;
+  try {
+    const resp = await fetch("/api/channels/add", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({name: name, neurons: fam.neurons,
+        profile: profile,
+        generated_by: "parser rule " + (fam.rule || "none") +
+          " (family " + fam.family + ")",
+        note: "added from dataset browser"})});
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || resp.status);
+    CHANNELS = data.channels;
+    renderChannels(name);
+    $("run-status").textContent = "channel added: " + name +
+      " (written to " + data.channels_path + ")";
+  } catch (e) { $("run-err").textContent = "Add channel failed: " + e.message; }
+}
+async function deleteChannel(){
+  const name = $("channel").value;
+  if (name === "none") return;
+  if (!confirm("Delete channel '" + name + "' from input_channels.json? " +
+      "Saved runs keep their resolved neuron list and stay viewable."))
+    return;
+  try {
+    const resp = await fetch("/api/channels/delete", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({name: name})});
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || resp.status);
+    CHANNELS = data.channels;
+    renderChannels();
+    $("run-status").textContent = "channel deleted: " + name;
+  } catch (e) {
+    $("run-err").textContent = "Delete channel failed: " + e.message;
+  }
+}
+function renderBrowser(){
+  $("browser").innerHTML = FAMILIES.map((f, fi) =>
+    "<details><summary>" + f.family + " (" + f.neurons.length + ")" +
+    (f.rule ? " [rule: " + f.rule + "]" : " [no parser rule matched]") +
+    "</summary><p class='note'>" + f.neurons.join(", ") + "</p>" +
+    "<button onclick='addChannel(" + fi + ", \"flat\")'>" +
+    "add as channel (flat)</button>" +
+    "<button onclick='addChannel(" + fi + ", \"bump\")'>" +
+    "add as channel (bump)</button></details>").join("");
+}
 function readConfig(){
   const radio = name =>
     document.querySelector("input[name="+name+"]:checked").value;
@@ -1051,7 +1338,11 @@ function readConfig(){
     delta_b: parseFloat($("delta_b").value),
     noise_sigma: parseFloat($("noise_sigma").value),
     noise_seed: parseInt($("noise_seed").value, 10),
-    input_mode: radio("input_mode"),
+    channel: $("channel").value,
+    channel_profile: $("channel").value === "none" ? "none" :
+      (channelByName($("channel").value) || {}).profile,
+    channel_neurons: $("channel").value === "none" ? [] :
+      ((channelByName($("channel").value) || {}).neurons || null),
     bump_centre: parseFloat($("bump_centre").value),
     bump_sigma: parseFloat($("bump_sigma").value),
     two_patch: radio("two_patch"),
@@ -1070,7 +1361,24 @@ function writeConfig(c){
   $("pert_neuron").value = c.pert_neuron;
   $("pert_amp").value = c.pert_amp; $("pert_dur").value = c.pert_dur;
   $("save_traces_csv").checked = !!c.save_traces_csv;
-  for (const name of ["input_mode","two_patch","pert_mode"])
+  // channel (legacy configs carry input_mode instead)
+  let chName = c.channel;
+  if (!chName && c.input_mode)
+    chName = {bump: "hDeltaH bump", flat: "hDeltaH flat",
+              none: "none"}[c.input_mode];
+  if (chName && chName !== "none" && !channelByName(chName) &&
+      Array.isArray(c.channel_neurons)){
+    // channel deleted since this run was saved: resurrect it in
+    // the dropdown from the run's resolved list (viewable/re-runnable)
+    CHANNELS.push({name: chName, neurons: c.channel_neurons,
+      profile: c.channel_profile || "flat",
+      generated_by: "saved run config", added: "", note: "",
+      missing: [], disabled: false});
+    renderChannels(chName);
+  }
+  if (chName) $("channel").value = chName;
+  channelChanged();
+  for (const name of ["two_patch","pert_mode"])
     document.querySelectorAll("input[name="+name+"]").forEach(r =>
       r.checked = (r.value === c[name]));
 }
@@ -1107,7 +1415,8 @@ function renderHistory(){
       "onchange='toggleCombine(\"" + fn + "\", this.checked)'> combine</label> " +
       "PCI " + h.headline.pci.toFixed(3) + " · γ " + c.gain +
       " drive " + c.drive + " Δb " + c.delta_b +
-      " σ<sub>noise</sub> " + c.noise_sigma + " " + c.input_mode + "/" +
+      " σ<sub>noise</sub> " + c.noise_sigma + " " +
+      (c.channel || c.input_mode || "") + "/" +
       c.two_patch + " " + c.pert_mode + " · " + h.headline.regime +
       (fn ? " · " + fn : "") +
       " <button onclick='viewHist(" + i + ")'>view dashboard</button>" +
@@ -1168,6 +1477,7 @@ function renderCombined(){
   const d = COMBINED;
   const sel = d.selection.map(r => "<li>" + r.file + " — γ " + r.gain +
     ", drive " + r.drive + ", Δb " + r.delta_b + ", " + r.pert_mode +
+    (r.channel ? ", channel " + r.channel : "") +
     (r.backfilled ? " (backfilled by re-run)" : "") + "</li>").join("");
   const warn = d.warnings.map(w =>
     "<div class='warn'>⚠ " + w + "</div>").join("");
@@ -1236,7 +1546,8 @@ function runPreset(){
   const v = $("preset").value;
   if (!v) return;
   const base = {gain: 20, drive: 10, delta_b: 0, noise_sigma: 0,
-    noise_seed: 1, input_mode: "bump", bump_centre: 4.5, bump_sigma: 1.5,
+    noise_seed: 1, channel: "hDeltaH bump", bump_centre: 4.5,
+    bump_sigma: 1.5,
     two_patch: "off", pert_mode: "pulse", pert_neuron: META.fb4y[0],
     pert_amp: 15, pert_dur: 10, save_traces_csv: false};
   const ep = {pert_mode: "fb4y_single", pert_amp: 10, pert_dur: 1000,
@@ -1453,6 +1764,10 @@ async function init(){
       if (cb.checked) selected.add(i); else selected.delete(i);
       drawAll();
     }));
+  CHANNELS = META.channels || [];
+  FAMILIES = META.families || [];
+  renderChannels("hDeltaH bump");
+  renderBrowser();
   drawStrip(); renderGrids();
   try {
     const hr = await fetch("/api/history");
@@ -1466,7 +1781,8 @@ init();
 
 
 # ------------------------------------------------------------------ server
-STATE = {"net": None, "error": None, "data_files": []}
+STATE = {"net": None, "error": None, "data_files": [],
+         "channels": [], "channels_path": None}
 
 
 def load_state():
@@ -1488,6 +1804,8 @@ def load_state():
                           "(or in ./data/, or set the env vars) and restart.")
         return
     STATE["net"] = Network(pg_path, tx_path)
+    STATE["channels_path"], STATE["channels"] = load_channels(
+        STATE["net"])
     STATE["data_files"] = [os.path.abspath(pg_path),
                            os.path.abspath(tx_path)]
 
@@ -1534,12 +1852,17 @@ class Handler(BaseHTTPRequestHandler):
                 n_edges=int(np.count_nonzero(net.sub_w)),
                 n_ach=len(net.ach_idx),
                 data_files=STATE["data_files"],
+                channels=STATE["channels"],
+                channels_path=STATE["channels_path"],
+                families=dataset_families(net.names),
                 default_config=DEFAULT_CONFIG)))
         else:
             self._send(404, json.dumps({"error": "not found: " + self.path}))
 
     def do_POST(self):
-        if self.path not in ("/api/run", "/api/combine", "/api/delete"):
+        if self.path not in ("/api/run", "/api/combine", "/api/delete",
+                             "/api/channels/add",
+                             "/api/channels/delete"):
             self._send(404, json.dumps({"error": "not found: " + self.path}))
             return
         if STATE["error"]:
@@ -1548,6 +1871,53 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length", 0))
             raw = json.loads(self.rfile.read(length) or b"{}")
+            if self.path in ("/api/channels/add",
+                             "/api/channels/delete"):
+                net = STATE["net"]
+                name = raw.get("name") if isinstance(raw, dict) else None
+                if not name or not isinstance(name, str):
+                    self._send(400, json.dumps(
+                        {"error": "channel name required"}))
+                    return
+                channels = [dict(ch) for ch in STATE["channels"]]
+                if self.path == "/api/channels/delete":
+                    if name not in [ch["name"] for ch in channels]:
+                        self._send(404, json.dumps(
+                            {"error": f"no such channel: {name}"}))
+                        return
+                    channels = [ch for ch in channels
+                                if ch["name"] != name]
+                else:
+                    if name in [ch["name"] for ch in channels]:
+                        self._send(409, json.dumps(
+                            {"error": f"channel name already exists: "
+                                      f"{name} — delete it first or "
+                                      f"choose another name"}))
+                        return
+                    neurons = raw.get("neurons")
+                    profile = raw.get("profile")
+                    if not (isinstance(neurons, list) and neurons
+                            and all(isinstance(x, str)
+                                    for x in neurons)):
+                        self._send(400, json.dumps(
+                            {"error": "neurons must be a non-empty "
+                                      "list of names"}))
+                        return
+                    if profile not in ("bump", "flat"):
+                        self._send(400, json.dumps(
+                            {"error": "profile must be bump or flat"}))
+                        return
+                    channels.append(dict(
+                        name=name, neurons=neurons, profile=profile,
+                        generated_by=raw.get("generated_by", "manual"),
+                        added=time.strftime("%Y-%m-%d"),
+                        note=raw.get("note", "")))
+                clean = save_channels(STATE["channels_path"], channels)
+                STATE["channels"] = annotate_channels(net, clean)
+                self._send(200, json.dumps(
+                    dict(channels=STATE["channels"],
+                         channels_path=STATE["channels_path"])))
+                return
             if self.path == "/api/delete":
                 fn = raw.get("file") if isinstance(raw, dict) else None
                 if not valid_run_filename(fn):
@@ -1621,6 +1991,12 @@ def main(argv=None):
               f"{len(net.ach_idx)} ACh readout neurons")
         for f in STATE["data_files"]:
             print(f"loaded: {f}")
+        print(f"input channels: {len(STATE['channels'])} from "
+              f"{STATE['channels_path']}")
+        for ch in STATE["channels"]:
+            if ch["disabled"]:
+                print(f"  DISABLED {ch['name']}: missing "
+                      f"{', '.join(ch['missing']) or '(empty list)'}")
     server = None
     port = args.port
     for _ in range(50):

@@ -1,0 +1,153 @@
+{
+ "channels": [
+  {
+   "name": "hDeltaH bump",
+   "neurons": [
+    "hDeltaH_01_C1_1",
+    "hDeltaH_03_C2_1",
+    "hDeltaH_04_C3_1",
+    "hDeltaH_07_C4_1",
+    "hDeltaH_08_C5_1",
+    "hDeltaH_11_C6_1",
+    "hDeltaH_12_C7_1",
+    "hDeltaH_14_C8_1"
+   ],
+   "profile": "bump",
+   "generated_by": "seed (parser rule hDelta)",
+   "added": "2026-12-14",
+   "note": "seeded channel; explicit list resolved from the 417-neuron prepost3 dataset"
+  },
+  {
+   "name": "hDeltaH flat",
+   "neurons": [
+    "hDeltaH_01_C1_1",
+    "hDeltaH_03_C2_1",
+    "hDeltaH_04_C3_1",
+    "hDeltaH_07_C4_1",
+    "hDeltaH_08_C5_1",
+    "hDeltaH_11_C6_1",
+    "hDeltaH_12_C7_1",
+    "hDeltaH_14_C8_1"
+   ],
+   "profile": "flat",
+   "generated_by": "seed (parser rule hDelta)",
+   "added": "2026-12-14",
+   "note": "seeded channel; explicit list resolved from the 417-neuron prepost3 dataset"
+  },
+  {
+   "name": "hDeltaA flat",
+   "neurons": [
+    "hDeltaA_01_C1_1",
+    "hDeltaA_02_C2_1",
+    "hDeltaA_03_C3_1",
+    "hDeltaA_04_C4_1",
+    "hDeltaA_05_C5_1",
+    "hDeltaA_07_C6_1",
+    "hDeltaA_08_C7_1",
+    "hDeltaA_10_C8_1",
+    "hDeltaA_11_C9_1",
+    "hDeltaA_12_C10_1",
+    "hDeltaA_13_C11_1",
+    "hDeltaA_14_C12_1"
+   ],
+   "profile": "flat",
+   "generated_by": "seed (parser rule hDelta)",
+   "added": "2026-12-14",
+   "note": "seeded channel; explicit list resolved from the 417-neuron prepost3 dataset"
+  },
+  {
+   "name": "hDeltaI flat",
+   "neurons": [
+    "hDeltaI_01_C1_1",
+    "hDeltaI_02_C2_1",
+    "hDeltaI_03_C3_1",
+    "hDeltaI_03_C3_2",
+    "hDeltaI_04_C3_1",
+    "hDeltaI_04_C4_1",
+    "hDeltaI_05_C4_1",
+    "hDeltaI_05_C4_2",
+    "hDeltaI_06_C5_1",
+    "hDeltaI_07_C6_1",
+    "hDeltaI_08_C7_1",
+    "hDeltaI_09_C8_1",
+    "hDeltaI_11_C9_1",
+    "hDeltaI_11_C9_2",
+    "hDeltaI_12_C10_1",
+    "hDeltaI_12_C10_2",
+    "hDeltaI_13_C11_1",
+    "hDeltaI_14_C12_1"
+   ],
+   "profile": "flat",
+   "generated_by": "seed (parser rule hDelta)",
+   "added": "2026-12-14",
+   "note": "seeded channel; explicit list resolved from the 417-neuron prepost3 dataset"
+  },
+  {
+   "name": "PFR flat",
+   "neurons": [
+    "PFR_a(PB11a)_L1_C9_irreg_1",
+    "PFR_a(PB11a)_L1_C9_irreg_2",
+    "PFR_a(PB11a)_L2_C2_1",
+    "PFR_a(PB11a)_L2_C2_2",
+    "PFR_a(PB11a)_L3_C3_1",
+    "PFR_a(PB11a)_L3_C3_2",
+    "PFR_a(PB11a)_L4_C4_1",
+    "PFR_a(PB11a)_L4_C4_2",
+    "PFR_a(PB11a)_L5_C5_1",
+    "PFR_a(PB11a)_L5_C5_2",
+    "PFR_a(PB11a)_L6_C6_1",
+    "PFR_a(PB11a)_L6_C7_1",
+    "PFR_a(PB11a)_L7_C7_1",
+    "PFR_a(PB11a)_L8_C8_1",
+    "PFR_a(PB11a)_R1_C1_irreg_1",
+    "PFR_a(PB11a)_R1_C1_irreg_2",
+    "PFR_a(PB11a)_R2_C8_1",
+    "PFR_a(PB11a)_R2_C8_2",
+    "PFR_a(PB11a)_R2_C8_3",
+    "PFR_a(PB11a)_R3_C7_1",
+    "PFR_a(PB11a)_R3_C7_2",
+    "PFR_a(PB11a)_R4_C6_1",
+    "PFR_a(PB11a)_R4_C6_2",
+    "PFR_a(PB11a)_R5_C5_1",
+    "PFR_a(PB11a)_R5_C5_2",
+    "PFR_a(PB11a)_R6_C3_1",
+    "PFR_a(PB11a)_R6_C4_1",
+    "PFR_a(PB11a)_R7_C3_1",
+    "PFR_a(PB11a)_R8_C2_1",
+    "PFR_b(PB11b)_L1_C2_1",
+    "PFR_b(PB11b)_L1_C9_irreg_1",
+    "PFR_b(PB11b)_L3_C3_1",
+    "PFR_b(PB11b)_L3_C4_1",
+    "PFR_b(PB11b)_L4_C5_1",
+    "PFR_b(PB11b)_L5_C6_1",
+    "PFR_b(PB11b)_L6_C7_1",
+    "PFR_b(PB11b)_L7_C8_1",
+    "PFR_b(PB11b)_R1_C1_irreg_1",
+    "PFR_b(PB11b)_R1_C8_1",
+    "PFR_b(PB11b)_R3_C6_1",
+    "PFR_b(PB11b)_R3_C7_1",
+    "PFR_b(PB11b)_R4_C5_1",
+    "PFR_b(PB11b)_R5_C4_1",
+    "PFR_b(PB11b)_R6_C3_1",
+    "PFR_b(PB11b)_R7_C2_1"
+   ],
+   "profile": "flat",
+   "generated_by": "seed (parser rule PFR)",
+   "added": "2026-12-14",
+   "note": "seeded channel; explicit list resolved from the 417-neuron prepost3 dataset"
+  },
+  {
+   "name": "FB4Y flat",
+   "neurons": [
+    "FB4Y(EB/NO1)_L_1",
+    "FB4Y(EB/NO1)_L_2",
+    "FB4Y(EB/NO1)_R_1",
+    "FB4Y(EB/NO1)_R_2"
+   ],
+   "profile": "flat",
+   "generated_by": "seed (parser rule FB)",
+   "added": "2026-12-14",
+   "note": "seeded channel; explicit list resolved from the 417-neuron prepost3 dataset"
+  }
+ ]
+}
