@@ -633,12 +633,29 @@ PAGE = r"""<!DOCTYPE html>
   <input type="number" id="pert_dur" value="10" step="10" min="0.5" max="1000"></div>
  <div class="ctl"><label><input type="checkbox" id="save_traces_csv">
   Also save traces CSV (2 ms, large file)</label></div>
+ <h2>Representative runs</h2>
+ <div class="ctl"><label>Preset (fills controls and runs; the setup
+  dashboard's equivalent of the v8 dashboard run drop-down)</label>
+  <select id="preset" onchange="runPreset()">
+   <option value="">— choose a preset —</option>
+   <option value="anchor">Anchor: γ20 drive16, FB5U pulse, Δb 0 (PCI 0.374)</option>
+   <option value="drive2">Drive-2 collapse: γ20 drive2, FB5U pulse, Δb 0 (PCI 0.018)</option>
+   <option value="ep_L1">FB4Y_L_1 episode: γ20 drive10, Δb 0.06</option>
+   <option value="ep_L2">FB4Y_L_2 episode: γ20 drive10, Δb 0.06</option>
+   <option value="ep_R1">FB4Y_R_1 episode: γ20 drive10, Δb 0.06</option>
+   <option value="ep_R2">FB4Y_R_2 episode: γ20 drive10, Δb 0.06</option>
+   <option value="ep_all">All 4 FB4Y combined: γ20 drive10, Δb 0.06</option>
+   <option value="ep_all0">All 4 FB4Y combined, Δb 0 control: γ20 drive10</option>
+  </select>
+  <p class="note">Episode timing here: stimulation 2000 -&gt; 3000 ms
+  (setup-dashboard window), not the v8 episode window
+  1500 -&gt; 2500 ms — same neurons and dose, shifted window, so PCI
+  stays comparable with the grid.</p></div>
  <button class="run" id="run-btn" onclick="doRun()">RUN</button>
  <p class="note" id="run-status"></p>
  <p class="err" id="run-err"></p>
  <h2>Run history</h2>
- <p class="note">Click an entry to reload its config into the controls.
- Every run is auto-saved as JSON in output/ beside the script; saved runs from earlier sessions load here too. <b>View dashboard</b> re-runs that exact config (deterministic, seed included) and shows its full dashboard without saving a duplicate; <b>load config</b> only fills the controls.</p>
+ <p class="note">Every run is auto-saved as JSON in output/ beside the script; saved runs from earlier sessions load here too. <b>View dashboard</b> re-runs that exact config (deterministic, seed included) and shows its full dashboard without saving a duplicate; <b>load config</b> only fills the controls.</p>
  <div class="hist" id="history"></div>
 </div>
 <div class="main">
@@ -765,6 +782,29 @@ function renderHistory(){
   }).join("") || "<div>no runs yet</div>";
 }
 function reloadHist(i){ writeConfig(history[i].config); }
+function runPreset(){
+  const v = $("preset").value;
+  if (!v) return;
+  const base = {gain: 20, drive: 10, delta_b: 0, noise_sigma: 0,
+    noise_seed: 1, input_mode: "bump", bump_centre: 4.5, bump_sigma: 1.5,
+    two_patch: "off", pert_mode: "pulse", pert_neuron: META.fb4y[0],
+    pert_amp: 15, pert_dur: 10, save_traces_csv: false};
+  const ep = {pert_mode: "fb4y_single", pert_amp: 10, pert_dur: 1000,
+    delta_b: 0.06};
+  const fb4y = suf => META.fb4y.find(n => n.endsWith(suf)) || META.fb4y[0];
+  const P = {
+    anchor: {...base, drive: 16},
+    drive2: {...base, drive: 2},
+    ep_L1: {...base, ...ep, pert_neuron: fb4y("L_1")},
+    ep_L2: {...base, ...ep, pert_neuron: fb4y("L_2")},
+    ep_R1: {...base, ...ep, pert_neuron: fb4y("R_1")},
+    ep_R2: {...base, ...ep, pert_neuron: fb4y("R_2")},
+    ep_all: {...base, ...ep, pert_mode: "fb4y_all"},
+    ep_all0: {...base, ...ep, pert_mode: "fb4y_all", delta_b: 0},
+  };
+  writeConfig(P[v]);
+  doRun();
+}
 async function viewHist(i){
   const h = history[i];
   writeConfig(h.config);
