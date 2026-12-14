@@ -463,7 +463,7 @@ def sanitise_config(raw):
     return cfg
 
 
-def execute_run(net, cfg):
+def execute_run(net, cfg, save=True):
     """Run one configuration; return JSON-able result dict."""
     driven, weights = drive_profile(net, cfg)
     pert = pert_indices(net, cfg)
@@ -500,6 +500,9 @@ def execute_run(net, cfg):
         trace_dt_ms=2.0,
         spikes=[[round(float(t), 1) for t in s] for s in spikes],
     )
+    if not save:
+        result["saved_to"] = None
+        return result
     # auto-save run record
     os.makedirs(OUTDIR, exist_ok=True)
     stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -633,9 +636,9 @@ PAGE = r"""<!DOCTYPE html>
  <button class="run" id="run-btn" onclick="doRun()">RUN</button>
  <p class="note" id="run-status"></p>
  <p class="err" id="run-err"></p>
- <h2>Run history (this session)</h2>
+ <h2>Run history</h2>
  <p class="note">Click an entry to reload its config into the controls.
- Every run is auto-saved as JSON in output/ beside the script.</p>
+ Every run is auto-saved as JSON in output/ beside the script; saved runs from earlier sessions load here too. <b>View dashboard</b> re-runs that exact config (deterministic, seed included) and shows its full dashboard without saving a duplicate; <b>load config</b> only fills the controls.</p>
  <div class="hist" id="history"></div>
 </div>
 <div class="main">
@@ -733,10 +736,10 @@ async function doRun(){
   try {
     const resp = await fetch("/api/run", {method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify(readConfig())});
+      body: JSON.stringify({config: readConfig(), save: true})});
     const data = await resp.json();
     if (!resp.ok) throw new Error(data.error || resp.status);
-    RUN = data;
+    RUN = data; viewing = 0;
     history.unshift(data); renderHistory(); renderResults();
     $("run-status").textContent = "done in " + data.headline.runtime_s +
       " s; saved output/" + data.saved_to +
@@ -747,17 +750,48 @@ async function doRun(){
   } finally { btn.disabled = false; }
 }
 
+let viewing = -1;
 function renderHistory(){
   $("history").innerHTML = history.map((h, i) => {
     const c = h.config;
-    return "<div onclick='reloadHist(" + i + ")'>PCI " +
-      h.headline.pci.toFixed(3) + " · γ " + c.gain + " drive " + c.drive +
-      " Δb " + c.delta_b + " σ<sub>noise</sub> " + c.noise_sigma +
-      " " + c.input_mode + "/" + c.two_patch + " " + c.pert_mode +
-      " · " + h.headline.regime + "</div>";
-  }).join("");
+    return "<div" + (i === viewing ? " style='outline:1px solid #C586C0'" : "") +
+      ">PCI " + h.headline.pci.toFixed(3) + " · γ " + c.gain +
+      " drive " + c.drive + " Δb " + c.delta_b +
+      " σ<sub>noise</sub> " + c.noise_sigma + " " + c.input_mode + "/" +
+      c.two_patch + " " + c.pert_mode + " · " + h.headline.regime +
+      (h.saved_to ? " · " + h.saved_to : "") +
+      " <button onclick='viewHist(" + i + ")'>view dashboard</button>" +
+      " <button onclick='reloadHist(" + i + ")'>load config</button></div>";
+  }).join("") || "<div>no runs yet</div>";
 }
 function reloadHist(i){ writeConfig(history[i].config); }
+async function viewHist(i){
+  const h = history[i];
+  writeConfig(h.config);
+  if (h.traces){           // full result already in memory (this session)
+    RUN = h; viewing = i; renderHistory(); renderResults();
+    $("run-status").textContent = "viewing " + (h.saved_to || "session run");
+    window.scrollTo({top: 0, behavior: "smooth"});
+    return;
+  }
+  // saved run from an earlier session: re-run exact config, no duplicate save
+  $("run-status").textContent = "re-running " + h.saved_to + " …";
+  try {
+    const resp = await fetch("/api/run", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({config: h.config, save: false})});
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || resp.status);
+    data.saved_to = h.saved_to;
+    history[i] = data; RUN = data; viewing = i;
+    renderHistory(); renderResults();
+    $("run-status").textContent = "viewing " + h.saved_to +
+      " (re-run reproduced PCI " + data.headline.pci.toFixed(3) + ")";
+    window.scrollTo({top: 0, behavior: "smooth"});
+  } catch (e) {
+    $("run-err").textContent = "View failed: " + e.message;
+  }
+}
 
 function card(k, v, colour){
   return "<div class='card'><div class='v' style='color:" + colour + "'>" +
@@ -930,6 +964,10 @@ async function init(){
       drawAll();
     }));
   drawStrip();
+  try {
+    const hr = await fetch("/api/history");
+    if (hr.ok){ history = await hr.json(); renderHistory(); }
+  } catch (e) { /* history is a convenience, never block the dashboard */ }
 }
 window.addEventListener("resize", () => { drawAll(); drawStrip(); });
 init();
@@ -979,6 +1017,19 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path in ("/", "/index.html"):
             self._send(200, PAGE, "text/html; charset=utf-8")
+        elif self.path == "/api/history":
+            recs = []
+            if os.path.isdir(OUTDIR):
+                for fn in sorted(os.listdir(OUTDIR), reverse=True):
+                    if fn.startswith("run-") and fn.endswith(".json"):
+                        try:
+                            with open(os.path.join(OUTDIR, fn)) as f:
+                                rec = json.load(f)
+                            rec["saved_to"] = fn
+                            recs.append(rec)
+                        except Exception:
+                            pass
+            self._send(200, json.dumps(recs))
         elif self.path == "/api/meta":
             if STATE["error"]:
                 self._send(500, json.dumps({"error": STATE["error"]}))
@@ -1005,8 +1056,12 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length", 0))
             raw = json.loads(self.rfile.read(length) or b"{}")
+            save = True
+            if isinstance(raw, dict) and "config" in raw:
+                save = bool(raw.get("save", True))
+                raw = raw["config"]
             cfg = sanitise_config(raw)
-            result = execute_run(STATE["net"], cfg)
+            result = execute_run(STATE["net"], cfg, save=save)
             self._send(200, json.dumps(result))
         except Exception as exc:  # surface, never hang the UI
             import traceback
