@@ -41,6 +41,16 @@ response 2000 -> 3000 ms. PCI readout is FIXED (ACh neurons only,
 k = 2, 4 ms bins) so every run is comparable to the v8 PCI grid.
 Every other knob is declared in the UI; defaults = v8 operating
 point (gain 20, drive 10, bump, FB5U pulse, delta_b 0, noise 0).
+
+MERGED TOOL (2026-12-14, Saul): this dashboard also carries the
+static v8 dashboard's reference material (protocol / parameters /
+network accounting, regime map + PCI grid, 15-entry codex) and
+multi-run combined statistics over selected history runs (pairs
+table). The static v8 dashboard remains the declared-protocol
+record; numbers combined here always print their exact run
+selection. Each saved run JSON stores per-neuron rates and
+per-reciprocal-pair coherence, so combining is arithmetic on
+stored values; old run files are backfilled by one re-run.
 """
 import argparse
 import json
@@ -152,7 +162,9 @@ class Network:
         idx = {n: i for i, n in enumerate(neurons)}
         n = len(neurons)
         W = np.zeros((n, n))  # W[to, from]
+        zmap = {}
         for p in pg["pairs"]:
+            zmap[(p["source"], p["target"])] = (p["pre_z"], p["post_z"])
             pre, post = p["pre_z"], p["post_z"]
             s_ = (abs(pre) + abs(post)) / 2.0
             W[idx[p["target"]], idx[p["source"]]] = s_ * math.tanh(
@@ -180,10 +192,30 @@ class Network:
                 self.sub_w[:, j])
             if classes[name] in MONO:
                 self.mono_in[:, j] = (self.sub_w[:, j] != 0.0).astype(float)
-        # reciprocal pairs (regime coherence, as v8)
+        # reciprocal pairs (regime coherence, as v8) + S_post table.
+        # Canonical pair order = pair_ij order; saved run files store
+        # pair_coherence in this order plus pair identity/S per pair.
         nz = self.sub_w != 0.0
-        self.pair_ij = [(i, j) for i in range(m) for j in range(i + 1, m)
-                        if nz[i, j] and nz[j, i]]
+        # Reciprocal = both directed edges present in the parsed
+        # graph (zmap), as v8 pair_recs: 1,157 pairs. (20 of them
+        # have w = 0 one way, so a nonzero-W test would give 1,137.)
+        self.pairs = []
+        seen = set()
+        for (a, b) in zmap:
+            if (b, a) in zmap and (b, a) not in seen \
+                    and a in self.li and b in self.li:
+                seen.add((a, b))
+                i, j = self.li[a], self.li[b]
+                w_ab = self.sub_w[j, i]   # W[to, from]: a -> b
+                w_ba = self.sub_w[i, j]
+                G = math.sqrt(abs(w_ab) * abs(w_ba))
+                E = math.sqrt(zmap[(a, b)][1] * zmap[(b, a)][1])
+                self.pairs.append(dict(a=a, b=b, a_idx=i, b_idx=j,
+                                       S_post=G * E))
+        self.pairs.sort(key=lambda r: -r["S_post"])
+        for rank, rec in enumerate(self.pairs, 1):
+            rec["S_rank"] = rank
+        self.pair_ij = [(r["a_idx"], r["b_idx"]) for r in self.pairs]
         self.ach_idx = [i for i, nm in enumerate(self.names)
                         if classes[nm] == "acetylcholine"]
         self.hdelta_h = sorted(
@@ -395,9 +427,9 @@ def window_rate(spike_times, t0, t1):
     return n / ((t1 - t0) / 1000.0)
 
 
-def mean_pair_coherence(net, v_trace):
-    """Mean peak BAND coherence over reciprocal pairs, steady window
-    (v8 pair_coherences math). NaN if no steady-window spikes."""
+def pair_coherences(net, v_trace):
+    """Peak BAND coherence per reciprocal pair, steady window
+    (v8 pair_coherences math), array in net.pair_ij order."""
     nperseg = 512
     s0, s1 = int(STEADY[0] / DT), int(STEADY[1] / DT)
     x = v_trace[:, s0:s1]
@@ -417,7 +449,7 @@ def mean_pair_coherence(net, v_trace):
         c = np.where(denom > 0,
                      np.abs(Pxy) ** 2 / np.maximum(denom, 1e-300), 0.0)
         coh[k] = c[band].max() if band.any() else 0.0
-    return float(np.mean(coh)) if len(coh) else float("nan")
+    return coh
 
 
 def classify_regime(mean_rate, mean_coh):
@@ -471,8 +503,9 @@ def execute_run(net, cfg, save=True):
     spikes, v_trace = run_network(net, cfg, driven, weights, pert)
     rates = np.array([window_rate(s, *STEADY) for s in spikes])
     mean_rate = float(np.mean(rates))
-    mean_coh = (mean_pair_coherence(net, v_trace)
-                if rates.sum() > 0 else float("nan"))
+    pair_coh = pair_coherences(net, v_trace)
+    mean_coh = (float(np.mean(pair_coh)) if rates.sum() > 0
+                else float("nan"))
     pci = pci_from_trace(net, v_trace)
     fam = {}
     for i, f in enumerate(net.families):
@@ -496,6 +529,10 @@ def execute_run(net, cfg, save=True):
         driven=[net.names[i] for i in driven],
         drive_weights=[round(float(w), 4) for w in weights],
         perturbed=[net.names[i] for i in pert],
+        pair_coherence=[round(float(c), 4) for c in pair_coh],
+        pairs=[dict(a_idx=r["a_idx"], b_idx=r["b_idx"],
+                    S_post=round(r["S_post"], 6), S_rank=r["S_rank"])
+               for r in net.pairs],
         traces=[[round(float(x), 1) for x in row] for row in ds],
         trace_dt_ms=2.0,
         spikes=[[round(float(t), 1) for t in s] for s in spikes],
@@ -512,11 +549,7 @@ def execute_run(net, cfg, save=True):
         suffix += 1
         rec_path = os.path.join(OUTDIR, f"run-{stamp}-{suffix}.json")
     with open(rec_path, "w") as f:
-        json.dump(dict(config=cfg, headline=headline,
-                       family_rates=family_rates,
-                       driven=result["driven"],
-                       drive_weights=result["drive_weights"],
-                       perturbed=result["perturbed"]), f, indent=1)
+        json.dump(run_record(result), f, indent=1)
     result["saved_to"] = os.path.basename(rec_path)
     if cfg["save_traces_csv"]:
         csv_path = rec_path.replace(".json", "-traces.csv")
@@ -527,6 +560,166 @@ def execute_run(net, cfg, save=True):
                         ",".join(f"{x:.1f}" for x in ds[:, t_i]) + "\n")
         result["traces_csv"] = os.path.basename(csv_path)
     return result
+
+
+def run_record(result):
+    """Persistency record for one run (output/run-*.json). Stores
+    config + headline + per-neuron rates + per-pair coherence and
+    pair identity/S, so combined statistics is arithmetic on stored
+    values and each file is self-describing."""
+    return dict(config=result["config"], headline=result["headline"],
+                family_rates=result["family_rates"],
+                driven=result["driven"],
+                drive_weights=result["drive_weights"],
+                perturbed=result["perturbed"],
+                rates=result["rates"],
+                pair_coherence=result["pair_coherence"],
+                pairs=result["pairs"])
+
+
+def valid_run_filename(fn):
+    return (isinstance(fn, str) and fn == os.path.basename(fn)
+            and fn.startswith("run-") and fn.endswith(".json"))
+
+
+def load_record(net, fn):
+    """Load a saved run; backfill pair data by one re-run if the
+    file predates pair-coherence storage, rewriting it in place."""
+    path = os.path.join(OUTDIR, fn)
+    with open(path) as f:
+        rec = json.load(f)
+    if "pair_coherence" not in rec or "rates" not in rec:
+        cfg = sanitise_config(rec.get("config", {}))
+        fresh = execute_run(net, cfg, save=False)
+        rec = run_record(fresh)
+        with open(path, "w") as f:
+            json.dump(rec, f, indent=1)
+        rec["backfilled"] = True
+    rec["saved_to"] = fn
+    return rec
+
+
+def _tie_ranks_desc(values):
+    """Tie-averaged ranks, 1 = highest (v8 gated-rank definition)."""
+    order = sorted(range(len(values)), key=lambda i: -values[i])
+    ranks = [0.0] * len(values)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and values[order[j + 1]] == values[order[i]]:
+            j += 1
+        avg = (i + j) / 2.0 + 1.0
+        for k in range(i, j + 1):
+            ranks[order[k]] = avg
+        i = j + 1
+    return ranks
+
+
+def _spearman(x, y):
+    if len(x) < 3:
+        return None
+    rx = _tie_ranks_desc([-v for v in x])   # ascending ranks via negation
+    ry = _tie_ranks_desc([-v for v in y])
+    mx, my = np.mean(rx), np.mean(ry)
+    den = math.sqrt(float(np.sum((np.array(rx) - mx) ** 2) *
+                          np.sum((np.array(ry) - my) ** 2)))
+    if den == 0:
+        return None
+    return float(np.sum((np.array(rx) - mx) * (np.array(ry) - my)) / den)
+
+
+def combine_runs(net, files):
+    """Combined pairs statistics over selected saved runs.
+
+    Per pair: n_gated (runs where both neurons >= 1 Hz), mean
+    coherence rank (tie-averaged among gated pairs per run,
+    1 = highest, averaged over gated runs), standout fraction
+    (share of gated runs ranked top 5), mean coherence, mean rates.
+    Selection is printed in full by the UI (anti-cherry-picking);
+    mixed drives / perturbation modes warn, never refuse."""
+    recs = [load_record(net, fn) for fn in files]
+    n_pairs = len(net.pairs)
+    rank_sum = np.zeros(n_pairs); coh_sum = np.zeros(n_pairs)
+    n_gated = np.zeros(n_pairs, dtype=int)
+    standout = np.zeros(n_pairs, dtype=int)
+    rate_a = np.zeros(n_pairs); rate_b = np.zeros(n_pairs)
+    for rec in recs:
+        rates = rec["rates"]; coh = rec["pair_coherence"]
+        gated = [k for k, pr in enumerate(net.pairs)
+                 if rates[pr["a_idx"]] >= 1.0
+                 and rates[pr["b_idx"]] >= 1.0]
+        ranks = _tie_ranks_desc([coh[k] for k in gated])
+        for pos, k in enumerate(gated):
+            n_gated[k] += 1
+            rank_sum[k] += ranks[pos]
+            if ranks[pos] <= 5:
+                standout[k] += 1
+        for k, pr in enumerate(net.pairs):
+            coh_sum[k] += coh[k]
+            rate_a[k] += rates[pr["a_idx"]]
+            rate_b[k] += rates[pr["b_idx"]]
+    driven_sets = [set(r.get("driven", [])) for r in recs]
+    driven_union = set().union(*driven_sets) if driven_sets else set()
+    rows = []
+    for k, pr in enumerate(net.pairs):
+        rows.append(dict(
+            pair=f'{pr["a"]} <-> {pr["b"]}', a=pr["a"], b=pr["b"],
+            S_post=pr["S_post"], S_rank=pr["S_rank"],
+            n_gated=int(n_gated[k]),
+            mean_coh_rank=(float(rank_sum[k] / n_gated[k])
+                           if n_gated[k] else None),
+            standout_fraction=(float(standout[k] / n_gated[k])
+                               if n_gated[k] else None),
+            mean_coherence=float(coh_sum[k] / len(recs)),
+            rate_a=float(rate_a[k] / len(recs)),
+            rate_b=float(rate_b[k] / len(recs)),
+            input_a=pr["a"] in driven_union,
+            input_b=pr["b"] in driven_union))
+    meas = [r for r in rows if r["n_gated"] > 0]
+    meas_input = [r for r in meas if r["input_a"] or r["input_b"]]
+    rho = _spearman([r["S_post"] for r in meas],
+                    [r["mean_coh_rank"] for r in meas])
+    auc = None
+    if len(meas) >= 8:
+        by_s = sorted(meas, key=lambda r: -r["S_post"])
+        q = len(by_s) // 4
+        hi = [r["mean_coh_rank"] for r in by_s[:q]]
+        lo = [r["mean_coh_rank"] for r in by_s[-q:]]
+        wins = sum(1.0 if a < b else 0.5 if a == b else 0.0
+                   for a in hi for b in lo)
+        auc = wins / (len(hi) * len(lo))
+    if meas and len(meas_input) == len(meas):
+        scope = (f"among the {len(meas)} driven-input-touching pairs "
+                 f"active enough to rank (of {n_pairs} reciprocal "
+                 f"pairs), higher S aligns with better mean coherence "
+                 f"rank" if rho is not None and rho < 0 else
+                 f"among the {len(meas)} driven-input-touching pairs "
+                 f"active enough to rank (of {n_pairs} reciprocal pairs)")
+    elif meas:
+        scope = (f"among the {len(meas)} pairs active enough to rank "
+                 f"(of {n_pairs} reciprocal pairs; "
+                 f"{len(meas_input)} of them touch a driven input "
+                 f"neuron, {len(meas) - len(meas_input)} do not)")
+    else:
+        scope = ("no pair was active enough to rank in the selected "
+                 "runs — the comparison is empty, not negative")
+    drives = sorted({r["config"]["drive"] for r in recs})
+    pert_modes = sorted({r["config"]["pert_mode"] for r in recs})
+    return dict(
+        selection=[dict(file=r["saved_to"], gain=r["config"]["gain"],
+                        drive=r["config"]["drive"],
+                        delta_b=r["config"]["delta_b"],
+                        pert_mode=r["config"]["pert_mode"],
+                        backfilled=bool(r.get("backfilled")))
+                   for r in recs],
+        warnings=(["mixed drives/perturbation modes: coherence ranks "
+                   "averaged across unlike regimes — interpret with care"]
+                  if len(drives) > 1 or len(pert_modes) > 1 else []),
+        input_sets_differ=len({frozenset(d) for d in driven_sets}) > 1,
+        n_pairs=n_pairs, n_measurable=len(meas),
+        n_measurable_input=len(meas_input),
+        spearman_S_mean_coh_rank=rho, auc_top_bottom_S_quartile=auc,
+        scope=scope, rows=rows)
 
 
 # -------------------------------------------------------------------- page
@@ -575,8 +768,22 @@ PAGE = r"""<!DOCTYPE html>
       font-size:12.5px}
  .hist div:hover{background:#2D2D30}
  .err{color:#F44747;white-space:pre-wrap}
+ .warn{background:#3A2E14;border:1px solid #DCDCAA;color:#DCDCAA;
+      border-radius:6px;padding:8px 12px;font-size:12.5px;margin:8px 0}
+ table.grid td,table.grid th{text-align:center;padding:4px 8px;
+      border:1px solid #3A3A3A}
+ table.grid td.nearest{outline:3px solid #C586C0;outline-offset:-3px}
+ table.codex td{text-align:left;vertical-align:top;padding:8px 10px;
+      border-bottom:1px solid #3A3A3A;font-size:12.5px;line-height:1.55}
+ .eqline{margin:4px 0;font-size:14px}
+ a.fn{color:#C586C0;text-decoration:none;font-size:11.5px}
+ .pairs-wrap{max-height:560px;overflow:auto}
+ table.pairs td,table.pairs th{padding:2px 8px;white-space:nowrap}
+ table.pairs th{cursor:pointer;position:sticky;top:0;background:#252526}
+ .hist label{display:inline}
+ button.del{color:#F44747}
 </style></head><body>
-<h1>Phase 5 simulation setup — 417-neuron prepost3 network</h1>
+<h1 id="top">Phase 5 simulation setup — 417-neuron prepost3 network</h1>
 <p class="note" id="meta-line">loading network…</p>
 <div class="cols">
 <div class="panel side">
@@ -655,7 +862,14 @@ PAGE = r"""<!DOCTYPE html>
  <p class="note" id="run-status"></p>
  <p class="err" id="run-err"></p>
  <h2>Run history</h2>
- <p class="note">Every run is auto-saved as JSON in output/ beside the script; saved runs from earlier sessions load here too. <b>View dashboard</b> re-runs that exact config (deterministic, seed included) and shows its full dashboard without saving a duplicate; <b>load config</b> only fills the controls.</p>
+ <p class="note">Every run is auto-saved as JSON in output/ beside the script; saved runs from earlier sessions load here too. <b>View dashboard</b> re-runs that exact config (deterministic, seed included) and shows its full dashboard without saving a duplicate; <b>load config</b> only fills the controls; <b>delete</b> removes
+ the run file (and its traces CSV) after confirmation. Tick runs and
+ press <b>combined statistics</b> for the multi-run pairs table.</p>
+ <div>
+  <button id="combine-btn" onclick="doCombine()" disabled>
+   combined statistics (selected runs)</button>
+  <span class="note" id="combine-info">tick runs to combine</span>
+ </div>
  <div class="hist" id="history"></div>
 </div>
 <div class="main">
@@ -692,6 +906,86 @@ PAGE = r"""<!DOCTYPE html>
   (steady window 500 -&gt; 2000 ms)</h2>
   <div id="family-table"><p class="note">No run yet.</p></div>
  </div>
+ <div class="panel"><details>
+  <summary><b>Protocol, parameters and network accounting</b>
+  (v8 reference; setup-dashboard differences noted)</summary>
+  <p class="note" style="font-size:12.5px;color:#D4D4D4">
+  STEADY INPUT (default): 8 neurons receive tonic bump drive for the
+  whole run — hDeltaH_01_C1_1, hDeltaH_03_C2_1, hDeltaH_04_C3_1,
+  hDeltaH_07_C4_1, hDeltaH_08_C5_1, hDeltaH_11_C6_1, hDeltaH_12_C7_1,
+  hDeltaH_14_C8_1 — Gaussian bump over columns C1 -&gt; C8
+  (sigma 1.5 columns, centred between C4 and C5, peak-normalised;
+  weights ~ [0.07, 0.26, 0.64, 1.00, 1.00, 0.64, 0.26, 0.07], sum
+  3.94 vs 8 flat; drive value = PEAK drive). No other neuron receives
+  external input unless you change the input controls (flat / none /
+  bump centre / width / two-patch are setup-dashboard additions;
+  two-patch positions are approximate/declared).
+  Model: Izhikevich simple model, regular-spiking parameters for every
+  neuron (a=0.02, b=0.2 baseline, c=-65, d=8) [3] — integrators by
+  design, so any resonance is loop-born. dt = 0.5 ms, two-half-step
+  voltage update. One run = 3000 ms; steady window 500 -&gt; 2000 ms;
+  perturbation starts 2000 ms (setup dashboard: FB5U pulse +15, 10 ms,
+  or FB4Y episode +10, 2000 -&gt; 3000 ms — the static v8 episodes ran
+  1500 -&gt; 2500 ms; same neurons and dose, shifted window).
+  NETWORK ACCOUNTING: the dataset has 417 neurons, all labelled in
+  transmitters_417.json (341 Codex aggregation, 67 family-match,
+  4 identity, 2 literature, 3 assumed-glutamate entries flagged);
+  0 excluded. Simulated: 417 neurons, 1,157 reciprocal pairs.
+  FAST COUPLING: sign(transmitter of source) x |w| x gain gamma [4];
+  ACh +1, Glu -1 (GluCl convention), GABA -1. Synapses: exponential
+  current, tau_syn = 5 ms. W rebuilt from the 417-neuron prepost3
+  parsed_graph.json with the Phase 02 rule [1]; S computed in-script
+  from the same pairs [2]. S and P are readouts compared afterwards —
+  they never enter the dynamics.
+  MONOAMINE -&gt; b MODULATION [6]: dopamine / serotonin / octopamine
+  neurons send NO fast coupling. Each neuron j has a tone m_j — a
+  leaky integral (tau_m = 250 ms) of the summed spike train of j's
+  monoaminergic presynaptic partners (partners = nonzero W edge; tone
+  not weighted by |w|); each input spike adds 0.2, so a steady 20 Hz
+  total input rate gives m_j = 1. Neuron j integrates with
+  b_j = 0.2 + delta_b*m_j at every step. delta_b = 0 is the built-in
+  control (monoamine neurons inert downstream).
+  PERTURB QUEUE (v8): the 4 FB4Y instances only; the other 61
+  monoamine instances (45 of them PFR dopamine) modulate b if
+  recruited but are not stimulated. Background noise sigma (Idea B)
+  is a setup-dashboard addition, default 0 = v8 exactly; noise
+  inflates PCI strongly, so sigma = 0 is the control in any PCI
+  comparison. REGIME DEFINITIONS [11]: silent = mean steady-window
+  rate across the network &lt; 1 Hz; locked = mean peak pair
+  coherence &gt;= 0.98; otherwise partial — under revision at 417
+  scope. PCI [15]: one simulation-analogue value per run, ACh readout
+  (166 neurons), the only PCI number in this dashboard. The static
+  v8 dashboard remains the declared-protocol record of the sweep;
+  this tool is for exploration, and combined statistics here always
+  print their exact run selection.</p>
+ </details></div>
+ <div class="panel"><details open>
+  <summary><b>Regime map + PCI grid</b> (v8 reference sweep, fixed
+  protocol: gain x drive, delta_b = 0, bump, FB5U pulse)</summary>
+  <p class="note">Left: regime + Spearman(S_post, coherence), real W.
+  Right: PCI (ACh readout). Purple outline = cell nearest the current
+  run's gain/drive. Reference only — your run may differ in delta_b,
+  noise, input or perturbation.</p>
+  <div style="display:flex;gap:18px;flex-wrap:wrap">
+   <div id="regime-grid"></div><div id="pci-grid"></div>
+  </div>
+ </details></div>
+ <div class="panel" id="combined-panel"><details open id="combined-details">
+  <summary><b>Combined statistics — reciprocal pairs table</b>
+  (selected history runs)</summary>
+  <div id="combined-body"><p class="note">No combined run yet. Tick
+  history runs in the left panel and press "combined statistics".
+  Per pair: mean coherence rank over runs where both neurons fire
+  &gt;= 1 Hz (tie-averaged, 1 = highest), standout fraction (share of
+  those runs ranked top 5), mean coherence and rates. Green rows =
+  one/both partners receive steady input. Silent pairs (never both
+  firing) are dimmed and unranked.</p></div>
+ </details></div>
+ <div class="panel"><details>
+  <summary><b>Computational codex</b> (15 entries, as v8 dashboard)</summary>
+  <table class="codex"><tr id="eq1"><td>[1]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Unified weight w (Phase 02)</b><div class="eqline"><math><mrow><mi>w</mi><mo>=</mo><mi>s</mi><mo>·</mo><mi>tanh</mi><mo>(</mo><mi>α</mi><mo>·</mo><mi>ln</mi><mfrac><msub><mtext>post</mtext><mi>z</mi></msub><mrow><msub><mtext>pre</mtext><mi>z</mi></msub><mo>+</mo><mi>ε</mi></mrow></mfrac><mo>)</mo></mrow></math></div><div class="eqline"><math><mrow><mi>s</mi><mo>=</mo><mfrac><mrow><msub><mtext>pre</mtext><mi>z</mi></msub><mo>+</mo><msub><mtext>post</mtext><mi>z</mi></msub></mrow><mn>2</mn></mfrac></mrow></math></div><div class="eqline"><math><mrow><mi>α</mi><mo>=</mo><mn>1</mn><mo>,</mo><mtext>&nbsp;&nbsp;</mtext><mi>ε</mi><mo>=</mo><mn>0.1</mn></mrow></math></div></td><td>One signed number per directed connection, built from the two FlyBrainLab prominence scores (pre_z, post_z). The sign says which side's z is larger — pre- vs post-dominance — NOT excitation vs inhibition. |w| feeds the coupling [4] and G [2].</td></tr><tr id="eq2"><td>[2]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Resonator score S_post</b><div class="eqline"><math><mrow><mi>G</mi><mo>=</mo><msqrt><mrow><mo>|</mo><msub><mi>w</mi><mtext>ab</mtext></msub><mo>|</mo><mo>·</mo><mo>|</mo><msub><mi>w</mi><mtext>ba</mtext></msub><mo>|</mo></mrow></msqrt></mrow></math></div><div class="eqline"><math><mrow><msub><mi>E</mi><mtext>post</mtext></msub><mo>=</mo><msqrt><mrow><msub><mtext>post</mtext><mi>z</mi></msub><mo>(</mo><mi>a</mi><mo>→</mo><mi>b</mi><mo>)</mo><mo>·</mo><msub><mtext>post</mtext><mi>z</mi></msub><mo>(</mo><mi>b</mi><mo>→</mo><mi>a</mi><mo>)</mo></mrow></msqrt></mrow></math></div><div class="eqline"><math><mrow><msub><mi>S</mi><mtext>post</mtext></msub><mo>=</mo><mi>G</mi><mo>·</mo><msub><mi>E</mi><mtext>post</mtext></msub></mrow></math></div></td><td>Defined only for reciprocal pairs (a→b and b→a both present). S rank is the pair's position when all 1,157 reciprocal pairs are ordered by S_post (1 = highest). S is the hypothesis under test: it never enters the dynamics and is only compared against the simulated coherence afterwards [9].</td></tr><tr id="eq3"><td>[3]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Neuron equations (Izhikevich, regular-spiking)</b><div class="eqline"><math><mrow><mfrac><mrow><mi>d</mi><mi>v</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><mn>0.04</mn><msup><mi>v</mi><mn>2</mn></msup><mo>+</mo><mn>5</mn><mi>v</mi><mo>+</mo><mn>140</mn><mo>−</mo><mi>u</mi><mo>+</mo><mi>I</mi></mrow></math></div><div class="eqline"><math><mrow><mfrac><mrow><mi>d</mi><mi>u</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><mi>a</mi><mo>(</mo><mi>b</mi><mi>v</mi><mo>−</mo><mi>u</mi><mo>)</mo></mrow></math></div><div class="eqline"><math><mrow><mi>v</mi><mo>≥</mo><mn>30</mn><mo>⇒</mo><mi>v</mi><mo>←</mo><mi>c</mi><mo>,</mo><mtext>&nbsp;&nbsp;</mtext><mi>u</mi><mo>←</mo><mi>u</mi><mo>+</mo><mi>d</mi></mrow></math></div><div class="eqline"><math><mrow><mi>a</mi><mo>=</mo><mn>0.02</mn><mo>,</mo><mtext>&nbsp;</mtext><mi>b</mi><mo>=</mo><mn>0.2</mn><mo>,</mo><mtext>&nbsp;</mtext><mi>c</mi><mo>=</mo><mo>−</mo><mn>65</mn><mo>,</mo><mtext>&nbsp;</mtext><mi>d</mi><mo>=</mo><mn>8</mn><mo>;</mo><mtext>&nbsp;&nbsp;dt&nbsp;=&nbsp;0.5&nbsp;ms</mtext></mrow></math></div></td><td>v is voltage, u the recovery variable (the brake: u is pulled toward b·v and subtracts from v's growth). Regular-spiking parameters make every neuron an integrator by design — no neuron rings on its own, so any resonance is loop-born. I is the total input current: bump drive [5] plus synaptic current [4].</td></tr><tr id="eq4"><td>[4]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Fast coupling</b><div class="eqline"><math><mrow><mi>C</mi><mo>[</mo><mtext>to,&nbsp;from</mtext><mo>]</mo><mo>=</mo><mtext>sign(transmitter&nbsp;of&nbsp;source)</mtext><mo>·</mo><mo>|</mo><mi>w</mi><mo>|</mo></mrow></math></div><div class="eqline"><math><mrow><mtext>ACh&nbsp;</mtext><mo>+</mo><mn>1</mn><mo>,</mo><mtext>&nbsp;Glu&nbsp;</mtext><mo>−</mo><mn>1</mn><mo>,</mo><mtext>&nbsp;GABA&nbsp;</mtext><mo>−</mo><mn>1</mn><mo>,</mo><mtext>&nbsp;monoamine&nbsp;</mtext><mn>0</mn></mrow></math></div><div class="eqline"><math><mrow><mtext>spike:&nbsp;</mtext><msub><mi>I</mi><mtext>syn</mtext></msub><mo>+=</mo><mi>γ</mi><mo>·</mo><mi>C</mi><mo>[</mo><mtext>to,&nbsp;from</mtext><mo>]</mo><mo>,</mo><mtext>&nbsp;decay&nbsp;</mtext><msup><mi>e</mi><mrow><mo>−</mo><mi>t</mi><mo>/</mo><msub><mi>τ</mi><mtext>syn</mtext></msub></mrow></msup><mo>,</mo><mtext>&nbsp;</mtext><msub><mi>τ</mi><mtext>syn</mtext></msub><mo>=</mo><mn>5</mn><mtext>&nbsp;ms</mtext></mrow></math></div><div class="eqline"><math><mrow><mi>γ</mi><mo>∈</mo><mo>{</mo><mn>10</mn><mo>,</mo><mn>20</mn><mo>,</mo><mn>30</mn><mo>,</mo><mn>60</mn><mo>,</mo><mn>100</mn><mo>}</mo><mtext>&nbsp;(sweep&nbsp;axis)</mtext></mrow></math></div></td><td>The sign of a synapse comes from the source's transmitter class, never from the sign of w [1]. γ converts the dimensionless w into current units; it is declared and swept because the Phase 02 rule discarded the absolute synaptic scale. Monoamine neurons have no fast coupling at all — they act through [6].</td></tr><tr id="eq5"><td>[5]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Bump input (tonic drive)</b><div class="eqline"><math><mrow><msub><mi>I</mi><mi>i</mi></msub><mo>=</mo><mtext>drive</mtext><mo>·</mo><mfrac><mrow><mi>exp</mi><mo>(</mo><mo>−</mo><msup><mrow><mo>(</mo><msub><mtext>col</mtext><mi>i</mi></msub><mo>−</mo><mtext>centre</mtext><mo>)</mo></mrow><mn>2</mn></msup><mo>/</mo><mo>(</mo><mn>2</mn><msup><mi>σ</mi><mn>2</mn></msup><mo>)</mo><mo>)</mo></mrow><mtext>peak</mtext></mfrac></mrow></math></div><div class="eqline"><math><mrow><mi>σ</mi><mo>=</mo><mn>1.5</mn><mtext>&nbsp;columns;&nbsp;centre&nbsp;between&nbsp;C4&nbsp;and&nbsp;C5</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>weights&nbsp;[0.07,&nbsp;0.26,&nbsp;0.64,&nbsp;1.00,&nbsp;1.00,&nbsp;0.64,&nbsp;0.26,&nbsp;0.07]&nbsp;over&nbsp;C1–C8</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>drive</mtext><mo>∈</mo><mo>{</mo><mn>2</mn><mo>,</mo><mn>4</mn><mo>,</mo><mn>6</mn><mo>,</mo><mn>10</mn><mo>,</mo><mn>16</mn><mo>}</mo><mtext>&nbsp;(peak&nbsp;current)</mtext></mrow></math></div></td><td>Constant current into the eight hDeltaH neurons for the whole run, shaped as a Gaussian bump over their true column order. The sweep's drive value is the PEAK current (an isolated neuron's rheobase is I ≈ 4, so drive 4 is threshold at the bump centre). One fixed bump position; no other neuron receives tonic drive.</td></tr><tr id="eq6"><td>[6]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Monoamine tone and b modulation</b><div class="eqline"><math><mrow><msub><mi>m</mi><mi>j</mi></msub><mo>:</mo><mtext>&nbsp;leaky&nbsp;integral,&nbsp;</mtext><msub><mi>τ</mi><mi>m</mi></msub><mo>=</mo><mn>250</mn><mtext>&nbsp;ms,&nbsp;</mtext><mo>+</mo><mn>0.2</mn><mtext>&nbsp;per&nbsp;monoaminergic&nbsp;input&nbsp;spike</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>steady&nbsp;20&nbsp;Hz&nbsp;input</mtext><mo>⇒</mo><msub><mi>m</mi><mi>j</mi></msub><mo>=</mo><mn>1</mn></mrow></math></div><div class="eqline"><math><mrow><msub><mi>b</mi><mi>j</mi></msub><mo>=</mo><msub><mi>b</mi><mn>0</mn></msub><mo>+</mo><mi>Δ</mi><mi>b</mi><mo>·</mo><msub><mi>m</mi><mi>j</mi></msub></mrow></math></div><div class="eqline"><math><mrow><msub><mi>b</mi><mn>0</mn></msub><mo>=</mo><mn>0.2</mn><mo>,</mo><mtext>&nbsp;&nbsp;</mtext><mi>Δ</mi><mi>b</mi><mo>∈</mo><mo>{</mo><mn>0</mn><mo>,</mo><mn>0.03</mn><mo>,</mo><mn>0.06</mn><mo>}</mo></mrow></math></div></td><td>The declared monoamine convention: dopamine / serotonin / octopamine neurons send no fast current [4]; instead their activity builds a slow tone in each target that re-tunes the target's brake sensitivity b [3]. Δb = 0 is the inert control — same stimulation, no downstream effect. The prediction being read out: f0 [12] and damping [13] move together while the tone is up.</td></tr><tr id="eq7"><td>[7]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Firing rate and the activity gate</b><div class="eqline"><math><mrow><mtext>rate</mtext><mo>=</mo><mfrac><mtext>spikes&nbsp;in&nbsp;window</mtext><mtext>window&nbsp;length</mtext></mfrac><mtext>&nbsp;(Hz);&nbsp;steady&nbsp;window&nbsp;500–2000&nbsp;ms</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>gate:&nbsp;</mtext><msub><mtext>rate</mtext><mi>A</mi></msub><mo>≥</mo><mn>1</mn><mtext>&nbsp;Hz&nbsp;and&nbsp;</mtext><msub><mtext>rate</mtext><mi>B</mi></msub><mo>≥</mo><mn>1</mn><mtext>&nbsp;Hz</mtext></mrow></math></div></td><td>Rate A / rate B are each neuron's mean rate over the partial grid points [11]. The gate exists because coherence [8] between two quiet traces reads ≈ 1.000 without any synchrony — pairs that never pass are marked (silent) and get no rank.</td></tr><tr id="eq8"><td>[8]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Coherence (per pair)</b><div class="eqline"><math><mrow><msub><mi>C</mi><mtext>xy</mtext></msub><mo>(</mo><mi>f</mi><mo>)</mo><mo>=</mo><mfrac><msup><mrow><mo>|</mo><msub><mi>P</mi><mtext>xy</mtext></msub><mo>(</mo><mi>f</mi><mo>)</mo><mo>|</mo></mrow><mn>2</mn></msup><mrow><msub><mi>P</mi><mtext>xx</mtext></msub><mo>(</mo><mi>f</mi><mo>)</mo><mo>·</mo><msub><mi>P</mi><mtext>yy</mtext></msub><mo>(</mo><mi>f</mi><mo>)</mo></mrow></mfrac><mtext>&nbsp;(Welch)</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>pair&nbsp;value</mtext><mo>=</mo><munder><mi>max</mi><mrow><mn>2</mn><mo>≤</mo><mi>f</mi><mo>≤</mo><mn>80</mn><mtext>&nbsp;Hz</mtext></mrow></munder><msub><mi>C</mi><mtext>xy</mtext></msub><mo>(</mo><mi>f</mi><mo>)</mo></mrow></math></div><div class="eqline"><math><mrow><mtext>512-sample&nbsp;(256&nbsp;ms)&nbsp;Hann&nbsp;segments,&nbsp;50%&nbsp;overlap,&nbsp;steady&nbsp;window</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>mean&nbsp;coherence</mtext><mo>=</mo><mtext>average&nbsp;over&nbsp;partial&nbsp;points&nbsp;[11]</mtext></mrow></math></div></td><td>Coherence measures phase-consistency — how reliably the two traces move together at some frequency. It tests togetherness, not loop structure: a reciprocal resonator, one-way entrainment, and shared input can all score high, which is why the shuffled control [9] and the perturbation readouts [12][13] carry the discriminating weight.</td></tr><tr id="eq9"><td>[9]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Spearman ρ and the shuffled control</b><div class="eqline"><math><mrow><mi>ρ</mi><mo>=</mo><mi>corr</mi><mo>(</mo><mi>rank</mi><mo>(</mo><msub><mi>S</mi><mtext>post</mtext></msub><mo>)</mo><mo>,</mo><mi>rank</mi><mo>(</mo><mtext>coherence</mtext><mo>)</mo><mo>)</mo><mtext>&nbsp;per&nbsp;grid&nbsp;point</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>headline</mtext><mo>=</mo><mtext>mean&nbsp;</mtext><mi>ρ</mi><mtext>&nbsp;over&nbsp;partial&nbsp;points&nbsp;[11];&nbsp;gated&nbsp;</mtext><mi>ρ</mi><mtext>:&nbsp;pairs&nbsp;passing&nbsp;gate&nbsp;[7]</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>control:&nbsp;off-diagonal&nbsp;</mtext><mi>C</mi><mtext>&nbsp;values&nbsp;permuted&nbsp;(seed&nbsp;7)</mtext></mrow></math></div></td><td>This is the test of S: if S nominates real resonators, high-S pairs should cohere more than low-S pairs, and more than the same pairs do under shuffled wiring. The regime map shows raw ρ per grid point (real W); the headline reports raw and gated means, real vs shuffled.</td></tr><tr id="eq10"><td>[10]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Coherence rank and standout fraction</b><div class="eqline"><math><mrow><mtext>rank:&nbsp;firing&nbsp;pairs&nbsp;ordered&nbsp;by&nbsp;coherence,&nbsp;1&nbsp;=&nbsp;highest,&nbsp;ties&nbsp;averaged</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>mean&nbsp;coherence&nbsp;rank</mtext><mo>=</mo><mtext>mean&nbsp;position&nbsp;over&nbsp;ranked&nbsp;points</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>standout&nbsp;fraction</mtext><mo>=</mo><mfrac><mtext>ranked&nbsp;points&nbsp;in&nbsp;top&nbsp;5</mtext><mtext>ranked&nbsp;points</mtext></mfrac></mrow></math></div></td><td>Where the pair actually sits in the coherence queue, as opposed to where S predicted it would sit [2]. A standout fraction of 0.36 means the pair made the coherence top 5 at 36% of the points where it could be ranked.</td></tr><tr id="eq11"><td>[11]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Regimes (per grid point)</b><div class="eqline"><math><mrow><mtext>silent:&nbsp;mean&nbsp;rate</mtext><mo>&lt;</mo><mn>1</mn><mtext>&nbsp;Hz</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>locked:&nbsp;mean&nbsp;peak&nbsp;coherence</mtext><mo>≥</mo><mn>0.98</mn></mrow></math></div><div class="eqline"><math><mrow><mtext>else&nbsp;partial&nbsp;(from&nbsp;the&nbsp;real-W&nbsp;run)</mtext></mrow></math></div></td><td>Only partial points can discriminate S [9]: in silent points nothing fires, in locked points everything coheres with everything. All headline and per-pair statistics average over the partial points only.</td></tr><tr id="eq12"><td>[12]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>f0 and Δf0 (perturbation readout)</b><div class="eqline"><math><mrow><msub><mi>f</mi><mn>0</mn></msub><mo>=</mo><mi>argmax</mi><mtext>&nbsp;FFT&nbsp;peak,&nbsp;mean-centred&nbsp;window,&nbsp;2–80&nbsp;Hz</mtext></mrow></math></div><div class="eqline"><math><mrow><mi>Δ</mi><msub><mi>f</mi><mn>0</mn></msub><mo>=</mo><msub><mi>f</mi><mn>0</mn></msub><mtext>(stim&nbsp;1500–2500&nbsp;ms)</mtext><mo>−</mo><msub><mi>f</mi><mn>0</mn></msub><mtext>(baseline&nbsp;500–1500&nbsp;ms)</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>column</mtext><mo>=</mo><mtext>mean&nbsp;over&nbsp;targets,&nbsp;then&nbsp;9&nbsp;grid&nbsp;points&nbsp;[14]</mtext></mrow></math></div><div class="eqline"><math><mrow><mo>|</mo><mi>Δ</mi><msub><mi>f</mi><mn>0</mn></msub><mo>|</mo><mo>=</mo><mtext>mean&nbsp;of&nbsp;|per-target&nbsp;</mtext><mi>Δ</mi><msub><mi>f</mi><mn>0</mn></msub><mo>|</mo></mrow></math></div></td><td>The signed column carries direction (rhythm sped up or slowed down) and cancels when targets move opposite ways; the |Δ| column carries typical size, direction-blind. Together they show direction-consistency: |signed| ≈ |Δ| means every target moved the same way.</td></tr><tr id="eq13"><td>[13]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Damping proxy and Δdamping (perturbation readout)</b><div class="eqline"><math><mrow><msub><mi>τ</mi><mtext>damp</mtext></msub><mo>=</mo><mtext>first&nbsp;lag&nbsp;</mtext><mi>τ</mi><mtext>&nbsp;with&nbsp;</mtext><mfrac><mrow><mi>R</mi><mo>(</mo><mi>τ</mi><mo>)</mo></mrow><mrow><mi>R</mi><mo>(</mo><mn>0</mn><mo>)</mo></mrow></mfrac><mo>&lt;</mo><mfrac><mn>1</mn><mi>e</mi></mfrac></mrow></math></div><div class="eqline"><math><mrow><mi>Δ</mi><mtext>damping</mtext><mo>,</mo><mtext>&nbsp;</mtext><mo>|</mo><mi>Δ</mi><mtext>damping</mtext><mo>|</mo><mtext>&nbsp;formed&nbsp;exactly&nbsp;as&nbsp;in&nbsp;[12]</mtext></mrow></math></div></td><td>R(τ) is the window's autocorrelation at lag τ, so the damping time is a decorrelation time: how long the trace keeps resembling itself, in ms (linearly interpolated; right-censored at the window length if R never falls below 1/e; NaN for a zero-variance window). Positive Δ = the trace decorrelates more slowly during stimulation (longer memory); negative = faster. It is a proxy measured on the trace, not a fitted decay constant and not the brake parameter b itself [3][6] — it can plateau when traces switch regime, so f0 [12] is the cleaner of the two readouts.</td></tr><tr id="eq14"><td>[14]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Perturbation protocol</b><div class="eqline"><math><mrow><mtext>stimulate&nbsp;one&nbsp;monoamine&nbsp;neuron:&nbsp;</mtext><mo>+</mo><mn>10</mn><mtext>&nbsp;units,&nbsp;1500–2500&nbsp;ms</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>baseline&nbsp;500–1500&nbsp;ms;&nbsp;recovery&nbsp;1000&nbsp;ms;&nbsp;bump&nbsp;[5]&nbsp;on&nbsp;throughout</mtext></mrow></math></div><div class="eqline"><math><mrow><mn>9</mn><mtext>&nbsp;grid&nbsp;points&nbsp;</mtext><mo>×</mo><mtext>&nbsp;</mtext><mi>Δ</mi><mi>b</mi><mtext>&nbsp;[6]</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>targets:&nbsp;nonzero&nbsp;</mtext><mi>W</mi><mtext>&nbsp;edge&nbsp;from&nbsp;perturbed;&nbsp;non-targets:&nbsp;all&nbsp;others</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>mean&nbsp;tone</mtext><mo>=</mo><mtext>mean&nbsp;</mtext><msub><mi>m</mi><mi>j</mi></msub><mtext>&nbsp;over&nbsp;targets&nbsp;(stim&nbsp;window),&nbsp;averaged&nbsp;over&nbsp;episodes</mtext></mrow></math></div></td><td>The Δb = 0 rows are the control: the same stimulation with the modulation switched off must move nothing downstream. Target vs non-target contrast is the specificity test — a real b-modulation effect moves targets and leaves non-targets put.</td></tr><tr id="eq15"><td>[15]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>PCI grid (perturbational complexity, simulation analogue)</b><div class="eqline"><math><mrow><msub><mi>x</mi><mi>j</mi></msub><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mn>1</mn><mtext>&nbsp;iff&nbsp;</mtext><mtext>mean&nbsp;</mtext><msub><mi>v</mi><mi>j</mi></msub><mtext>&nbsp;in&nbsp;bin&nbsp;</mtext><mi>t</mi><mo>&gt;</mo><msub><mi>μ</mi><mi>j</mi></msub><mo>+</mo><mi>k</mi><msub><mi>σ</mi><mi>j</mi></msub></mrow></math></div><div class="eqline"><math><mrow><msub><mi>μ</mi><mi>j</mi></msub><mo>,</mo><mtext>&nbsp;</mtext><msub><mi>σ</mi><mi>j</mi></msub><mtext>&nbsp;from&nbsp;baseline&nbsp;bins&nbsp;500–2000&nbsp;ms;&nbsp;</mtext><mi>k</mi><mo>=</mo><mn>2</mn><mtext>,&nbsp;bin&nbsp;</mtext><mn>4</mn><mtext>&nbsp;ms</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>response&nbsp;2000–3000&nbsp;ms&nbsp;(FB5U&nbsp;pulse&nbsp;onset&nbsp;to&nbsp;run&nbsp;end);&nbsp;166&nbsp;ACh&nbsp;neurons&nbsp;×&nbsp;250&nbsp;bins</mtext></mrow></math></div><div class="eqline"><math><mrow><mi>p</mi><mo>=</mo><mtext>density&nbsp;of&nbsp;1s</mtext><mo>,</mo><mtext>&nbsp;&nbsp;</mtext><mi>H</mi><mo>=</mo><mo>−</mo><mi>p</mi><msub><mi>log</mi><mn>2</mn></msub><mi>p</mi><mo>−</mo><mo>(</mo><mn>1</mn><mo>−</mo><mi>p</mi><mo>)</mo><msub><mi>log</mi><mn>2</mn></msub><mo>(</mo><mn>1</mn><mo>−</mo><mi>p</mi><mo>)</mo></mrow></math></div><div class="eqline"><math><mrow><mi>L</mi><mo>=</mo><mn>166</mn><mo>×</mo><mn>250</mn><mo>=</mo><mn>41500</mn><mtext>&nbsp;bits,&nbsp;flattened&nbsp;neuron-by-neuron</mtext></mrow></math></div><div class="eqline"><math><mrow><mi>c</mi><mo>=</mo><mtext>LZ76&nbsp;phrase&nbsp;count</mtext><mo>,</mo><mtext>&nbsp;&nbsp;</mtext><msub><mi>c</mi><mtext>max</mtext></msub><mo>=</mo><mfrac><mrow><mi>L</mi><mi>H</mi></mrow><mrow><msub><mi>log</mi><mn>2</mn></msub><mo>(</mo><mi>L</mi><mi>H</mi><mo>)</mo></mrow></mfrac></mrow></math></div><div class="eqline"><math><mrow><mtext>PCI</mtext><mo>=</mo><mfrac><mi>c</mi><msub><mi>c</mi><mtext>max</mtext></msub></mfrac><mtext>&nbsp;(density&nbsp;0&nbsp;or&nbsp;1&nbsp;⇒&nbsp;PCI&nbsp;=&nbsp;0)</mtext></mrow></math></div></td><td>One PCI value per gain × drive grid point, from that point's real-W sweep run: the perturbation is the FB5U pulse at 2000 ms, the readout is the 166 acetylcholine neurons only (the cholinergic population a recording can see; the other 251 neurons are simulated but not read out here). Each neuron's voltage is binarised against its own baseline: active in a 4 ms response bin when the bin-mean voltage exceeds the baseline bin-mean mean μ plus k = 2 baseline SDs σ (population SD over the 500–2000 ms baseline bins). The binary matrix is flattened neuron-by-neuron and compressed with Lempel-Ziv (LZ76): c counts the distinct phrases in the parsing, and the Casali normalisation divides by the theoretical maximum phrase count for a matrix of this size and density. High PCI = the pulse response is widespread and varied; low PCI = it dies locally or everything does the same thing. This is a SIMULATION ANALOGUE of the clinical PCI (Casali et al.), not the clinical index: no source modelling, ground-truth neurons instead of electrodes, and a 10 ms current pulse instead of TMS. Caveat: where the baseline is silent, σ ≈ 0 and binarisation is nearly trivial — almost any depolarisation counts as active — so PCI there can saturate or mostly measure ignition size; the grid exists to show where PCI actually discriminates. Threshold and bin-width sensitivity (k = 1.5, 3; bins 2, 8 ms) is in phase5-sim-v8-sweep.csv, not the dashboard: this grid is deliberately the only PCI number shown.</td></tr></table>
+ </details></div>
+
 </div>
 </div>
 <script>
@@ -699,6 +993,41 @@ PAGE = r"""<!DOCTYPE html>
 const PALETTE = ["#F44747","#4EC9B0","#569CD6","#DCDCAA","#C586C0","#CE9178",
   "#B5CEA8","#FFD700","#FF8000","#00FFFF","#FF00FF","#9CDCFE"];
 let META = null, RUN = null, selected = new Set(), history = [];
+let combineSel = new Set(), COMBINED = null, pairSort = {key:"S_rank",dir:1};
+const REF_GRID = [{"gain": 10.0, "drive": 2.0, "regime": "silent", "pci": 0.0199, "rho": null}, {"gain": 10.0, "drive": 4.0, "regime": "silent", "pci": 0.1907, "rho": 0.09}, {"gain": 10.0, "drive": 6.0, "regime": "silent", "pci": 0.2072, "rho": 0.05}, {"gain": 10.0, "drive": 10.0, "regime": "silent", "pci": 0.1808, "rho": 0.05}, {"gain": 10.0, "drive": 16.0, "regime": "silent", "pci": 0.3563, "rho": 0.06}, {"gain": 20.0, "drive": 2.0, "regime": "silent", "pci": 0.0177, "rho": null}, {"gain": 20.0, "drive": 4.0, "regime": "silent", "pci": 0.1995, "rho": 0.05}, {"gain": 20.0, "drive": 6.0, "regime": "silent", "pci": 0.1543, "rho": 0.06}, {"gain": 20.0, "drive": 10.0, "regime": "silent", "pci": 0.2139, "rho": 0.05}, {"gain": 20.0, "drive": 16.0, "regime": "silent", "pci": 0.3738, "rho": 0.04}, {"gain": 30.0, "drive": 2.0, "regime": "silent", "pci": 0.0175, "rho": null}, {"gain": 30.0, "drive": 4.0, "regime": "silent", "pci": 0.2424, "rho": 0.05}, {"gain": 30.0, "drive": 6.0, "regime": "silent", "pci": 0.2294, "rho": 0.05}, {"gain": 30.0, "drive": 10.0, "regime": "silent", "pci": 0.3117, "rho": 0.05}, {"gain": 30.0, "drive": 16.0, "regime": "silent", "pci": 0.3682, "rho": 0.06}, {"gain": 60.0, "drive": 2.0, "regime": "silent", "pci": 0.0155, "rho": null}, {"gain": 60.0, "drive": 4.0, "regime": "silent", "pci": 0.271, "rho": 0.06}, {"gain": 60.0, "drive": 6.0, "regime": "silent", "pci": 0.2786, "rho": 0.04}, {"gain": 60.0, "drive": 10.0, "regime": "partial", "pci": 0.311, "rho": 0.06}, {"gain": 60.0, "drive": 16.0, "regime": "partial", "pci": 0.351, "rho": 0.07}, {"gain": 100.0, "drive": 2.0, "regime": "silent", "pci": 0.0136, "rho": null}, {"gain": 100.0, "drive": 4.0, "regime": "partial", "pci": 0.3243, "rho": -0.04}, {"gain": 100.0, "drive": 6.0, "regime": "partial", "pci": 0.2597, "rho": 0.0}, {"gain": 100.0, "drive": 10.0, "regime": "partial", "pci": 0.3321, "rho": -0.01}, {"gain": 100.0, "drive": 16.0, "regime": "partial", "pci": 0.347, "rho": 0.01}];
+function renderGrids(){
+  const gains=[...new Set(REF_GRID.map(r=>r.gain))].sort((a,b)=>b-a);
+  const drives=[...new Set(REF_GRID.map(r=>r.drive))].sort((a,b)=>a-b);
+  let nearest=null;
+  if (RUN){
+    let best=1e9;
+    for (const r of REF_GRID){
+      const d=Math.pow(Math.log(r.gain/RUN.config.gain),2)+
+              Math.pow((r.drive-RUN.config.drive)/8,2);
+      if (d<best){best=d;nearest=r;}
+    }
+  }
+  const cell=(r,txt,bg,fg)=>"<td class='"+
+    (nearest===r?"nearest":"")+"' style='background:"+bg+";color:"+fg+
+    "'>"+txt+"</td>";
+  const head="<tr><th>gain \\ drive</th>"+
+    drives.map(d=>"<th>"+d+"</th>").join("")+"</tr>";
+  const RC={silent:"#404040",partial:"#4EC9B0",locked:"#C586C0"};
+  const RT={silent:"#9A9A9A",partial:"#10241F",locked:"#2A1530"};
+  $("regime-grid").innerHTML="<table class='grid'>"+head+gains.map(g=>
+    "<tr><th>"+g+"</th>"+drives.map(d=>{
+      const r=REF_GRID.find(x=>x.gain===g&&x.drive===d);
+      return cell(r,r.regime+"<br>ρ="+(r.rho===null?"—":r.rho.toFixed(2)),
+                  RC[r.regime],RT[r.regime]);}).join("")+"</tr>").join("")+
+    "</table>";
+  $("pci-grid").innerHTML="<table class='grid'>"+head+gains.map(g=>
+    "<tr><th>"+g+"</th>"+drives.map(d=>{
+      const r=REF_GRID.find(x=>x.gain===g&&x.drive===d);
+      const a=Math.min(1,r.pci/0.4);
+      return cell(r,r.pci.toFixed(3),
+        "rgba(197,134,192,"+(0.08+0.75*a)+")","#FFFFFF");}).join("")+
+    "</tr>").join("")+"</table>";
+}
 const $ = id => document.getElementById(id);
 
 function setDb(v){ $("delta_b").value = v; }
@@ -757,7 +1086,7 @@ async function doRun(){
     const data = await resp.json();
     if (!resp.ok) throw new Error(data.error || resp.status);
     RUN = data; viewing = 0;
-    history.unshift(data); renderHistory(); renderResults();
+    history.unshift(data); renderHistory(); renderResults(); renderGrids();
     $("run-status").textContent = "done in " + data.headline.runtime_s +
       " s; saved output/" + data.saved_to +
       (data.traces_csv ? " + " + data.traces_csv : "");
@@ -771,15 +1100,136 @@ let viewing = -1;
 function renderHistory(){
   $("history").innerHTML = history.map((h, i) => {
     const c = h.config;
+    const fn = h.saved_to || "";
     return "<div" + (i === viewing ? " style='outline:1px solid #C586C0'" : "") +
-      ">PCI " + h.headline.pci.toFixed(3) + " · γ " + c.gain +
+      "><label><input type='checkbox' " +
+      (combineSel.has(fn) ? "checked " : "") +
+      "onchange='toggleCombine(\"" + fn + "\", this.checked)'> combine</label> " +
+      "PCI " + h.headline.pci.toFixed(3) + " · γ " + c.gain +
       " drive " + c.drive + " Δb " + c.delta_b +
       " σ<sub>noise</sub> " + c.noise_sigma + " " + c.input_mode + "/" +
       c.two_patch + " " + c.pert_mode + " · " + h.headline.regime +
-      (h.saved_to ? " · " + h.saved_to : "") +
+      (fn ? " · " + fn : "") +
       " <button onclick='viewHist(" + i + ")'>view dashboard</button>" +
-      " <button onclick='reloadHist(" + i + ")'>load config</button></div>";
+      " <button onclick='reloadHist(" + i + ")'>load config</button>" +
+      (fn ? " <button class='del' onclick='deleteHist(" + i +
+            ")'>delete</button>" : "") + "</div>";
   }).join("") || "<div>no runs yet</div>";
+  $("combine-btn").disabled = combineSel.size < 1;
+  $("combine-info").textContent = combineSel.size + " run(s) ticked" +
+    (combineSel.size === 1 ? " (meaningful from 2)" : "");
+}
+function toggleCombine(fn, on){
+  if (on) combineSel.add(fn); else combineSel.delete(fn);
+  renderHistory();
+}
+async function deleteHist(i){
+  const fn = history[i].saved_to;
+  if (!fn) return;
+  if (!confirm("Delete " + fn + " (and its traces CSV if present)? " +
+               "This cannot be undone.")) return;
+  try {
+    const resp = await fetch("/api/delete", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({file: fn})});
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || resp.status);
+    combineSel.delete(fn);
+    history.splice(i, 1);
+    if (viewing === i) viewing = -1;
+    else if (viewing > i) viewing -= 1;
+    renderHistory();
+    $("run-status").textContent = "deleted " + fn;
+  } catch (e) { $("run-err").textContent = "Delete failed: " + e.message; }
+}
+async function doCombine(){
+  const files = [...combineSel];
+  if (!files.length) return;
+  $("combine-btn").disabled = true;
+  $("combined-body").innerHTML = "<p class='note'>combining " +
+    files.length + " run(s)… (old-format files re-run once to backfill)</p>";
+  try {
+    const resp = await fetch("/api/combine", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({files: files})});
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || resp.status);
+    COMBINED = data; pairSort = {key: "S_rank", dir: 1};
+    renderCombined();
+    $("combined-panel").scrollIntoView({behavior: "smooth"});
+  } catch (e) {
+    $("combined-body").innerHTML =
+      "<p class='err'>Combine failed: " + e.message + "</p>";
+  } finally { renderHistory(); }
+}
+function fmtN(v, nd){ return v === null || v === undefined ? "—" :
+  v.toFixed(nd); }
+function renderCombined(){
+  const d = COMBINED;
+  const sel = d.selection.map(r => "<li>" + r.file + " — γ " + r.gain +
+    ", drive " + r.drive + ", Δb " + r.delta_b + ", " + r.pert_mode +
+    (r.backfilled ? " (backfilled by re-run)" : "") + "</li>").join("");
+  const warn = d.warnings.map(w =>
+    "<div class='warn'>⚠ " + w + "</div>").join("");
+  const rho = d.spearman_S_mean_coh_rank;
+  const auc = d.auc_top_bottom_S_quartile;
+  let head = "<p class='note'><b>Exact selection (" +
+    d.selection.length + " run(s)):</b></p><ul class='note'>" + sel +
+    "</ul>" + warn +
+    (d.input_sets_differ ? "<div class='warn'>⚠ steady-input sets " +
+      "differ across selected runs; green marks the union.</div>" : "") +
+    "<p><b>Scope:</b> " + d.scope + ".<br>" +
+    "Measurable pairs: " + d.n_measurable + " of " + d.n_pairs +
+    " (" + d.n_measurable_input + " input-touching). " +
+    "Spearman(S, mean coherence rank) = " + fmtN(rho, 3) +
+    " (negative = high S, better rank). " +
+    "AUC top-vs-bottom S quartile = " + fmtN(auc, 3) +
+    " (0.5 = chance). No shuffled-wiring control exists for this " +
+    "aggregated statistic — description, not wiring evidence.</p>";
+  const cols = [["pair","pair"],["S_post","S_post"],["S_rank","S rank"],
+    ["rate_a","rate A (Hz)"],["rate_b","rate B (Hz)"],
+    ["standout_fraction","standout"],["mean_coh_rank","mean coh rank"],
+    ["mean_coherence","mean coherence"],["n_gated","n gated"]];
+  const rows = [...d.rows].sort((x, y) => {
+    const k = pairSort.key;
+    const sx = x.n_gated === 0, sy = y.n_gated === 0;
+    if ((k === "mean_coh_rank" || k === "standout_fraction") && sx !== sy)
+      return sx ? 1 : -1;              // silent pinned bottom on rank sorts
+    let vx = x[k], vy = y[k];
+    if (vx === null) vx = pairSort.dir > 0 ? Infinity : -Infinity;
+    if (vy === null) vy = pairSort.dir > 0 ? Infinity : -Infinity;
+    if (typeof vx === "string") return pairSort.dir * vx.localeCompare(vy);
+    return pairSort.dir * (vx - vy);
+  });
+  const table = "<div class='pairs-wrap'><table class='pairs'><tr>" +
+    cols.map(c => "<th onclick='sortPairs(\"" + c[0] + "\")'>" + c[1] +
+      (pairSort.key === c[0] ? (pairSort.dir > 0 ? " ▲" : " ▼") : "") +
+      "</th>").join("") + "</tr>" + rows.map(r => {
+      const silent = r.n_gated === 0;
+      const both = r.input_a && r.input_b;
+      const one = r.input_a || r.input_b;
+      const bg = both ? "background:rgba(78,201,176,.28)"
+               : one ? "background:rgba(78,201,176,.14)" : "";
+      const tag = both ? " <span style='color:#4EC9B0'>[both steady input]</span>"
+                : one ? " <span style='color:#4EC9B0'>[one steady input]</span>"
+                : "";
+      return "<tr style='" + bg + (silent ? ";opacity:.45" : "") +
+        "'><td>" + r.pair + (silent ? " (silent)" : "") + tag + "</td>" +
+        "<td>" + r.S_post.toFixed(3) + "</td><td>" + r.S_rank + "</td>" +
+        "<td>" + r.rate_a.toFixed(1) + "</td><td>" +
+        r.rate_b.toFixed(1) + "</td><td>" +
+        fmtN(r.standout_fraction, 2) + "</td><td>" +
+        fmtN(r.mean_coh_rank, 1) + "</td><td>" +
+        r.mean_coherence.toFixed(3) + "</td><td>" + r.n_gated +
+        "</td></tr>";
+    }).join("") + "</table></div>";
+  $("combined-body").innerHTML = head + table;
+}
+function sortPairs(k){
+  if (pairSort.key === k) pairSort.dir *= -1;
+  else pairSort = {key: k, dir: (k === "S_post" || k === "standout_fraction" ||
+    k === "mean_coherence") ? -1 : 1};
+  renderCombined();
 }
 function reloadHist(i){ writeConfig(history[i].config); }
 function runPreset(){
@@ -809,7 +1259,7 @@ async function viewHist(i){
   const h = history[i];
   writeConfig(h.config);
   if (h.traces){           // full result already in memory (this session)
-    RUN = h; viewing = i; renderHistory(); renderResults();
+    RUN = h; viewing = i; renderHistory(); renderResults(); renderGrids();
     $("run-status").textContent = "viewing " + (h.saved_to || "session run");
     window.scrollTo({top: 0, behavior: "smooth"});
     return;
@@ -824,7 +1274,7 @@ async function viewHist(i){
     if (!resp.ok) throw new Error(data.error || resp.status);
     data.saved_to = h.saved_to;
     history[i] = data; RUN = data; viewing = i;
-    renderHistory(); renderResults();
+    renderHistory(); renderResults(); renderGrids();
     $("run-status").textContent = "viewing " + h.saved_to +
       " (re-run reproduced PCI " + data.headline.pci.toFixed(3) + ")";
     window.scrollTo({top: 0, behavior: "smooth"});
@@ -1003,7 +1453,7 @@ async function init(){
       if (cb.checked) selected.add(i); else selected.delete(i);
       drawAll();
     }));
-  drawStrip();
+  drawStrip(); renderGrids();
   try {
     const hr = await fetch("/api/history");
     if (hr.ok){ history = await hr.json(); renderHistory(); }
@@ -1066,6 +1516,8 @@ class Handler(BaseHTTPRequestHandler):
                             with open(os.path.join(OUTDIR, fn)) as f:
                                 rec = json.load(f)
                             rec["saved_to"] = fn
+                            for big in ("pair_coherence", "pairs", "rates"):
+                                rec.pop(big, None)
                             recs.append(rec)
                         except Exception:
                             pass
@@ -1087,7 +1539,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, json.dumps({"error": "not found: " + self.path}))
 
     def do_POST(self):
-        if self.path != "/api/run":
+        if self.path not in ("/api/run", "/api/combine", "/api/delete"):
             self._send(404, json.dumps({"error": "not found: " + self.path}))
             return
         if STATE["error"]:
@@ -1096,6 +1548,40 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length", 0))
             raw = json.loads(self.rfile.read(length) or b"{}")
+            if self.path == "/api/delete":
+                fn = raw.get("file") if isinstance(raw, dict) else None
+                if not valid_run_filename(fn):
+                    self._send(400, json.dumps(
+                        {"error": "refused: not a run-*.json filename"}))
+                    return
+                path = os.path.join(OUTDIR, fn)
+                if not os.path.isfile(path):
+                    self._send(404, json.dumps(
+                        {"error": "no such run file: " + fn}))
+                    return
+                os.remove(path)
+                csv_sibling = path.replace(".json", "-traces.csv")
+                if os.path.isfile(csv_sibling):
+                    os.remove(csv_sibling)
+                self._send(200, json.dumps({"deleted": fn}))
+                return
+            if self.path == "/api/combine":
+                files = raw.get("files") if isinstance(raw, dict) else None
+                if not files or not all(valid_run_filename(f)
+                                        for f in files):
+                    self._send(400, json.dumps(
+                        {"error": "files must be run-*.json basenames"}))
+                    return
+                missing = [f for f in files
+                           if not os.path.isfile(os.path.join(OUTDIR, f))]
+                if missing:
+                    self._send(404, json.dumps(
+                        {"error": "no such run file(s): "
+                                  + ", ".join(missing)}))
+                    return
+                self._send(200, json.dumps(
+                    combine_runs(STATE["net"], files)))
+                return
             save = True
             if isinstance(raw, dict) and "config" in raw:
                 save = bool(raw.get("save", True))
