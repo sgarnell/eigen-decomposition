@@ -60,6 +60,18 @@ are absent is listed as disabled with the missing names.
 Each saved run JSON stores per-neuron rates and
 per-reciprocal-pair coherence, so combining is arithmetic on
 stored values; old run files are backfilled by one re-run.
+Inhibition (anesthetic) channel (2026-12-14, Bruno's spec via
+Saul): a per-transmitter-class impact factor scales synaptic
+effect (gamma * w * impact(source class, t)); W is untouched.
+Excitatory (ACh) transmission impaired strongly, inhibitory
+(Glu/GABA) little, adjustable per class; gaboxadol enhances GABA
+impact (opposite-mechanism control); ketamine modelled as
+glutamate-impact suppression (declared assumption, mechanism
+unsure). Dose normalised 0 -> 1 with EC50 in 0 -> 1 (Bruno's
+preference), Hill dose-response, onset-delay + ramp parameters
+(real onset seconds / washout minutes, declared time compression
+to sim ms). Monoamine release NOT affected (tone/delta_b
+unscaled). Driven input current scaled per driven neuron's class.
 """
 import argparse
 import json
@@ -146,6 +158,53 @@ SILENT_HZ = 1.0
 FB4Y_NAMES = ["FB4Y(EB/NO1)_L_1", "FB4Y(EB/NO1)_L_2",
               "FB4Y(EB/NO1)_R_1", "FB4Y(EB/NO1)_R_2"]
 
+# ------------------------------------------- inhibition (anesthetic)
+# Bruno's spec (2026-12-14): general anesthetics impair excitatory
+# transmission, small effect on inhibitory — apply as known,
+# adjustable. Emax per class: impact = 1 - Emax * Hill(dose).
+# Negative Emax = impact ENHANCED (gaboxadol, GABA agonist).
+# Ketamine mechanism unsure (Bruno): modelled as glutamate-impact
+# suppression — declared assumption, flagged in the UI/codex [16].
+COMPOUND_PRESETS = {
+    "none":       dict(ach=0.0, glu=0.0, gaba=0.0),
+    "ethanol":    dict(ach=0.9, glu=0.2, gaba=0.2),
+    "isoflurane": dict(ach=0.9, glu=0.2, gaba=0.2),
+    "gaboxadol":  dict(ach=0.1, glu=0.1, gaba=-1.0),
+    "ketamine":   dict(ach=0.3, glu=0.8, gaba=0.1),
+    "custom":     dict(ach=0.9, glu=0.2, gaba=0.2),
+}
+IMPACT_FLOOR = 0.02
+FAST_CLASSES = ("acetylcholine", "glutamate", "gaba")
+
+
+def inhib_impacts(cfg):
+    """Full-effect impact factor per fast class for a config.
+    Hill(dose) = dose^n / (EC50^n + dose^n); impact =
+    max(floor, 1 - Emax * Hill). Compound none -> all 1."""
+    if cfg.get("inhib_compound", "none") == "none":
+        return {c: 1.0 for c in FAST_CLASSES}
+    dose = cfg["inhib_dose"]; ec50 = cfg["inhib_ec50"]
+    n = cfg["inhib_hill"]
+    if dose <= 0:
+        hill = 0.0
+    elif ec50 <= 0:
+        hill = 1.0
+    else:
+        hill = dose ** n / (ec50 ** n + dose ** n)
+    emax = {"acetylcholine": cfg["inhib_emax_ach"],
+            "glutamate": cfg["inhib_emax_glu"],
+            "gaba": cfg["inhib_emax_gaba"]}
+    return {c: max(IMPACT_FLOOR, 1.0 - emax[c] * hill)
+            for c in FAST_CLASSES}
+
+
+def inhib_desc(cfg):
+    comp = cfg.get("inhib_compound", "none")
+    if not comp or comp == "none":
+        return "none"
+    return f"{comp} dose {cfg.get('inhib_dose', 0):g}"
+
+
 DEFAULT_CONFIG = dict(
     gain=20.0, drive=10.0, delta_b=0.0,
     noise_sigma=0.0, noise_seed=1,
@@ -162,6 +221,17 @@ DEFAULT_CONFIG = dict(
     pert_amp=15.0,                # extra current units (episode v8 used 10)
     pert_dur=10.0,                # ms (episode default 1000)
     save_traces_csv=False,
+    inhib_compound="none",        # none|ethanol|isoflurane|gaboxadol|
+                                  # ketamine|custom (Bruno, 2026-12-14)
+    inhib_dose=0.0,               # normalised dose 0 -> 1
+    inhib_ec50=0.5,               # EC50 in 0 -> 1 (Bruno's preference)
+    inhib_hill=2.0,               # Hill slope
+    inhib_onset_ms=0.0,           # drug onset delay (0 = whole run)
+    inhib_ramp_ms=250.0,          # onset ramp duration (smoothstep)
+    inhib_emax_ach=0.9,           # per-class Emax (adjustable)
+    inhib_emax_glu=0.2,
+    inhib_emax_gaba=0.2,
+    inhib_impact=None,            # full-effect impacts (recorded)
 )
 
 
@@ -482,12 +552,42 @@ def run_network(net, cfg, driven_idx, drive_weights, pert_idx):
     v_trace = np.zeros((n, steps))
     pert_steps = (int(PERT_T / DT),
                   int(min(PERT_T + cfg["pert_dur"], T_TOTAL) / DT))
+    # inhibition (anesthetic) impact factor per source class [16]:
+    # scales fast synaptic effect and driven input current; W and
+    # monoamine tone accumulation are NOT scaled (Bruno's spec).
+    full_impact = inhib_impacts(cfg)
+    inhib_on = any(abs(v - 1.0) > 1e-12 for v in full_impact.values())
+    # per-neuron full-effect impact (monoamine neurons: 1, unscaled;
+    # they have no fast coupling anyway)
+    impact_full_vec = np.array(
+        [full_impact.get(net.classes[nm], 1.0) for nm in net.names])
+    onset = cfg.get("inhib_onset_ms", 0.0)
+    ramp = cfg.get("inhib_ramp_ms", 250.0)
+
+    def impact_vec(t_ms):
+        if not inhib_on:
+            return None
+        if onset <= 0:
+            r = 1.0
+        elif t_ms < onset:
+            r = 0.0
+        elif ramp <= 0 or t_ms >= onset + ramp:
+            r = 1.0
+        else:  # smoothstep onset ramp (declared time compression)
+            x = (t_ms - onset) / ramp
+            r = x * x * (3.0 - 2.0 * x)
+        return 1.0 - (1.0 - impact_full_vec) * r
     rng = (np.random.default_rng(int(cfg["noise_seed"]))
            if cfg["noise_sigma"] > 0 else None)
     for t in range(steps):
         i_ext = np.zeros(n)
+        ivec = impact_vec(t * DT)
         if driven_idx:
-            i_ext[driven_idx] = cfg["drive"] * drive_weights
+            drive_now = cfg["drive"] * drive_weights
+            if ivec is not None:
+                # driven input scaled per driven neuron's class
+                drive_now = drive_now * ivec[driven_idx]
+            i_ext[driven_idx] = drive_now
         if pert_idx and pert_steps[0] <= t < pert_steps[1]:
             i_ext[pert_idx] += cfg["pert_amp"]
         if rng is not None:
@@ -501,7 +601,10 @@ def run_network(net, cfg, driven_idx, drive_weights, pert_idx):
         if np.any(fired):
             for j in np.where(fired)[0]:
                 spikes[j].append(t * DT)
-            i_syn = i_syn + C[:, fired].sum(axis=1)
+            if ivec is not None:
+                i_syn = i_syn + (C[:, fired] * ivec[fired]).sum(axis=1)
+            else:
+                i_syn = i_syn + C[:, fired].sum(axis=1)
             v[fired] = RS["c"]
             u[fired] = u[fired] + RS["d"]
             m_tone = m_tone + mono_in[:, fired].sum(axis=1) * TONE_Q
@@ -838,6 +941,22 @@ def sanitise_config(raw):
     cfg["pert_neurons"] = (resolve_pert_neurons(net, cfg)
                            if net is not None else None)
     cfg["save_traces_csv"] = bool(cfg["save_traces_csv"])
+    # inhibition (anesthetic) channel [16]; legacy configs default
+    # to compound none via DEFAULT_CONFIG.
+    if cfg["inhib_compound"] not in COMPOUND_PRESETS:
+        raise ValueError(
+            f"unknown inhibition compound {cfg['inhib_compound']!r} "
+            f"(choose from {', '.join(COMPOUND_PRESETS)})")
+    num("inhib_dose", 0.0, 1.0)
+    num("inhib_ec50", 0.0, 1.0)
+    num("inhib_hill", 0.1, 10.0)
+    num("inhib_onset_ms", 0.0, T_TOTAL)
+    num("inhib_ramp_ms", 0.0, T_TOTAL)
+    num("inhib_emax_ach", -2.0, 1.0)
+    num("inhib_emax_glu", -2.0, 1.0)
+    num("inhib_emax_gaba", -2.0, 1.0)
+    cfg["inhib_impact"] = {c: round(v, 4)
+                           for c, v in inhib_impacts(cfg).items()}
     return cfg
 
 
@@ -1049,6 +1168,8 @@ def combine_runs(net, files):
     else:
         scope = ("no pair was active enough to rank in the selected "
                  "runs — the comparison is empty, not negative")
+    compounds = sorted({r["config"].get("inhib_compound", "none")
+                        for r in recs})
     drives = sorted({r["config"]["drive"] for r in recs})
     pert_modes = sorted({pert_desc_from_config(r["config"])
                          for r in recs})
@@ -1059,11 +1180,16 @@ def combine_runs(net, files):
                         pert=pert_desc_from_config(r["config"]),
                         channel=r["config"].get(
                             "channel", r["config"].get("input_mode")),
+                        inhib=inhib_desc(r["config"]),
                         backfilled=bool(r.get("backfilled")))
                    for r in recs],
         warnings=(["mixed drives/perturbation modes: coherence ranks "
                    "averaged across unlike regimes — interpret with care"]
-                  if len(drives) > 1 or len(pert_modes) > 1 else []),
+                  if len(drives) > 1 or len(pert_modes) > 1 else [])
+        + (["mixed inhibition compounds (" + ", ".join(compounds) +
+            "): coherence ranks averaged across unlike drug "
+            "conditions — interpret with care"]
+           if len(compounds) > 1 else []),
         input_sets_differ=len({frozenset(d) for d in driven_sets}) > 1,
         n_pairs=n_pairs, n_measurable=len(meas),
         n_measurable_input=len(meas_input),
@@ -1199,6 +1325,45 @@ PAGE = r"""<!DOCTYPE html>
   <input type="number" id="pert_amp" value="15" step="1"></div>
  <div class="ctl"><label>Duration (ms; window 2000 -&gt; 2000+duration)</label>
   <input type="number" id="pert_dur" value="10" step="10" min="0.5" max="1000"></div>
+ <h2>Inhibition (anesthetic) [16]</h2>
+ <div class="ctl"><label>Compound (impact factor per transmitter
+  class; W untouched, monoamine release unscaled)</label>
+  <select id="inhib_compound" onchange="compoundChanged()">
+   <option value="none">None</option>
+   <option value="ethanol">Ethanol</option>
+   <option value="isoflurane">Isoflurane</option>
+   <option value="gaboxadol">Gaboxadol (GABA agonist: GABA impact up)</option>
+   <option value="ketamine">Ketamine (declared assumption: Glu impact down)</option>
+   <option value="custom">Custom</option>
+  </select>
+  <p class="note" id="inhib-note"></p></div>
+ <div class="ctl"><label>Dose (normalised 0 -&gt; 1)</label>
+  <input type="range" id="inhib_dose-r" min="0" max="1" step="0.05" value="0">
+  <input type="number" id="inhib_dose" value="0" step="0.05" min="0" max="1"
+   onchange="inhibPreview()"></div>
+ <div class="ctl"><label>EC50 (0 -&gt; 1) · Hill slope</label>
+  <input type="number" id="inhib_ec50" value="0.5" step="0.05" min="0" max="1"
+   onchange="inhibPreview()">
+  <input type="number" id="inhib_hill" value="2" step="0.5" min="0.1" max="10"
+   onchange="inhibPreview()"></div>
+ <div class="ctl"><label>Onset delay ms (0 = whole run) · ramp ms
+  (real onset seconds / washout minutes, time-compressed)</label>
+  <input type="number" id="inhib_onset_ms" value="0" step="100" min="0" max="3000">
+  <input type="number" id="inhib_ramp_ms" value="250" step="50" min="0" max="3000"></div>
+ <div class="ctl"><label>Emax per class (adjustable; negative =
+  impact enhanced) ACh · Glu · GABA</label>
+  <input type="number" id="inhib_emax_ach" value="0.9" step="0.1"
+   onchange="inhibPreview()">
+  <input type="number" id="inhib_emax_glu" value="0.2" step="0.1"
+   onchange="inhibPreview()">
+  <input type="number" id="inhib_emax_gaba" value="0.2" step="0.1"
+   onchange="inhibPreview()">
+  <p class="note" id="inhib-preview"></p></div>
+ <div class="ctl">
+  <button id="dose-sweep-btn" onclick="doDoseSweep()">
+   PCI vs dose sweep (11 runs, saved)</button>
+  <span class="note" id="dose-sweep-info">current config at
+  dose 0, 0.1, … 1.0</span></div>
  <div class="ctl"><label><input type="checkbox" id="save_traces_csv">
   Also save traces CSV (2 ms, large file)</label></div>
  <h2>Representative runs</h2>
@@ -1247,6 +1412,12 @@ PAGE = r"""<!DOCTYPE html>
   <p class="note">PCI context (v8 grid): drive-2 collapse ≈ 0.02 at every
   gain; high-drive plateau ≈ 0.35; peak cell 0.374 (gain 20, drive 16)
   is a plateau, not a special point. PCI tracks drive more than regime.</p>
+ </div>
+ <div class="panel" id="dose-panel"><h2 style="margin-top:2px">
+  PCI vs dose (inhibition sweep)</h2>
+  <div id="dose-body"><p class="note">No sweep yet. Choose a compound
+  and press "PCI vs dose sweep" — the current config runs at dose
+  0, 0.1, … 1.0, each run saved to history.</p></div>
  </div>
  <div class="panel"><h2 style="margin-top:2px">Voltage traces + spike raster</h2>
   <div>
@@ -1319,7 +1490,17 @@ PAGE = r"""<!DOCTYPE html>
   (166 neurons), the only PCI number in this dashboard. The static
   v8 dashboard remains the declared-protocol record of the sweep;
   this tool is for exploration, and combined statistics here always
-  print their exact run selection.</p>
+  print their exact run selection.
+  INHIBITION (ANESTHETIC) [16], setup-dashboard addition per Bruno
+  (2026-12-14): per-class impact factor scales fast synaptic effect
+  (gamma * w * impact(source class, t)) and driven input current;
+  W untouched, monoamine release/tone unscaled. General anesthetics
+  impair excitatory (ACh) transmission strongly, inhibitory
+  (Glu/GABA) little — adjustable Emax per class. Gaboxadol enhances
+  GABA impact (opposite-mechanism control). Ketamine modelled as
+  glutamate-impact suppression — declared assumption, mechanism
+  unsure. Dose normalised 0 -&gt; 1, EC50 in 0 -&gt; 1, Hill curve,
+  onset-delay + ramp (declared time compression).</p>
  </details></div>
  <div class="panel"><details open>
   <summary><b>Regime map + PCI grid</b> (v8 reference sweep, fixed
@@ -1344,8 +1525,9 @@ PAGE = r"""<!DOCTYPE html>
   firing) are dimmed and unranked.</p></div>
  </details></div>
  <div class="panel"><details>
-  <summary><b>Computational codex</b> (15 entries, as v8 dashboard)</summary>
-  <table class="codex"><tr id="eq1"><td>[1]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Unified weight w (Phase 02)</b><div class="eqline"><math><mrow><mi>w</mi><mo>=</mo><mi>s</mi><mo>·</mo><mi>tanh</mi><mo>(</mo><mi>α</mi><mo>·</mo><mi>ln</mi><mfrac><msub><mtext>post</mtext><mi>z</mi></msub><mrow><msub><mtext>pre</mtext><mi>z</mi></msub><mo>+</mo><mi>ε</mi></mrow></mfrac><mo>)</mo></mrow></math></div><div class="eqline"><math><mrow><mi>s</mi><mo>=</mo><mfrac><mrow><msub><mtext>pre</mtext><mi>z</mi></msub><mo>+</mo><msub><mtext>post</mtext><mi>z</mi></msub></mrow><mn>2</mn></mfrac></mrow></math></div><div class="eqline"><math><mrow><mi>α</mi><mo>=</mo><mn>1</mn><mo>,</mo><mtext>&nbsp;&nbsp;</mtext><mi>ε</mi><mo>=</mo><mn>0.1</mn></mrow></math></div></td><td>One signed number per directed connection, built from the two FlyBrainLab prominence scores (pre_z, post_z). The sign says which side's z is larger — pre- vs post-dominance — NOT excitation vs inhibition. |w| feeds the coupling [4] and G [2].</td></tr><tr id="eq2"><td>[2]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Resonator score S_post</b><div class="eqline"><math><mrow><mi>G</mi><mo>=</mo><msqrt><mrow><mo>|</mo><msub><mi>w</mi><mtext>ab</mtext></msub><mo>|</mo><mo>·</mo><mo>|</mo><msub><mi>w</mi><mtext>ba</mtext></msub><mo>|</mo></mrow></msqrt></mrow></math></div><div class="eqline"><math><mrow><msub><mi>E</mi><mtext>post</mtext></msub><mo>=</mo><msqrt><mrow><msub><mtext>post</mtext><mi>z</mi></msub><mo>(</mo><mi>a</mi><mo>→</mo><mi>b</mi><mo>)</mo><mo>·</mo><msub><mtext>post</mtext><mi>z</mi></msub><mo>(</mo><mi>b</mi><mo>→</mo><mi>a</mi><mo>)</mo></mrow></msqrt></mrow></math></div><div class="eqline"><math><mrow><msub><mi>S</mi><mtext>post</mtext></msub><mo>=</mo><mi>G</mi><mo>·</mo><msub><mi>E</mi><mtext>post</mtext></msub></mrow></math></div></td><td>Defined only for reciprocal pairs (a→b and b→a both present). S rank is the pair's position when all 1,157 reciprocal pairs are ordered by S_post (1 = highest). S is the hypothesis under test: it never enters the dynamics and is only compared against the simulated coherence afterwards [9].</td></tr><tr id="eq3"><td>[3]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Neuron equations (Izhikevich, regular-spiking)</b><div class="eqline"><math><mrow><mfrac><mrow><mi>d</mi><mi>v</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><mn>0.04</mn><msup><mi>v</mi><mn>2</mn></msup><mo>+</mo><mn>5</mn><mi>v</mi><mo>+</mo><mn>140</mn><mo>−</mo><mi>u</mi><mo>+</mo><mi>I</mi></mrow></math></div><div class="eqline"><math><mrow><mfrac><mrow><mi>d</mi><mi>u</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><mi>a</mi><mo>(</mo><mi>b</mi><mi>v</mi><mo>−</mo><mi>u</mi><mo>)</mo></mrow></math></div><div class="eqline"><math><mrow><mi>v</mi><mo>≥</mo><mn>30</mn><mo>⇒</mo><mi>v</mi><mo>←</mo><mi>c</mi><mo>,</mo><mtext>&nbsp;&nbsp;</mtext><mi>u</mi><mo>←</mo><mi>u</mi><mo>+</mo><mi>d</mi></mrow></math></div><div class="eqline"><math><mrow><mi>a</mi><mo>=</mo><mn>0.02</mn><mo>,</mo><mtext>&nbsp;</mtext><mi>b</mi><mo>=</mo><mn>0.2</mn><mo>,</mo><mtext>&nbsp;</mtext><mi>c</mi><mo>=</mo><mo>−</mo><mn>65</mn><mo>,</mo><mtext>&nbsp;</mtext><mi>d</mi><mo>=</mo><mn>8</mn><mo>;</mo><mtext>&nbsp;&nbsp;dt&nbsp;=&nbsp;0.5&nbsp;ms</mtext></mrow></math></div></td><td>v is voltage, u the recovery variable (the brake: u is pulled toward b·v and subtracts from v's growth). Regular-spiking parameters make every neuron an integrator by design — no neuron rings on its own, so any resonance is loop-born. I is the total input current: bump drive [5] plus synaptic current [4].</td></tr><tr id="eq4"><td>[4]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Fast coupling</b><div class="eqline"><math><mrow><mi>C</mi><mo>[</mo><mtext>to,&nbsp;from</mtext><mo>]</mo><mo>=</mo><mtext>sign(transmitter&nbsp;of&nbsp;source)</mtext><mo>·</mo><mo>|</mo><mi>w</mi><mo>|</mo></mrow></math></div><div class="eqline"><math><mrow><mtext>ACh&nbsp;</mtext><mo>+</mo><mn>1</mn><mo>,</mo><mtext>&nbsp;Glu&nbsp;</mtext><mo>−</mo><mn>1</mn><mo>,</mo><mtext>&nbsp;GABA&nbsp;</mtext><mo>−</mo><mn>1</mn><mo>,</mo><mtext>&nbsp;monoamine&nbsp;</mtext><mn>0</mn></mrow></math></div><div class="eqline"><math><mrow><mtext>spike:&nbsp;</mtext><msub><mi>I</mi><mtext>syn</mtext></msub><mo>+=</mo><mi>γ</mi><mo>·</mo><mi>C</mi><mo>[</mo><mtext>to,&nbsp;from</mtext><mo>]</mo><mo>,</mo><mtext>&nbsp;decay&nbsp;</mtext><msup><mi>e</mi><mrow><mo>−</mo><mi>t</mi><mo>/</mo><msub><mi>τ</mi><mtext>syn</mtext></msub></mrow></msup><mo>,</mo><mtext>&nbsp;</mtext><msub><mi>τ</mi><mtext>syn</mtext></msub><mo>=</mo><mn>5</mn><mtext>&nbsp;ms</mtext></mrow></math></div><div class="eqline"><math><mrow><mi>γ</mi><mo>∈</mo><mo>{</mo><mn>10</mn><mo>,</mo><mn>20</mn><mo>,</mo><mn>30</mn><mo>,</mo><mn>60</mn><mo>,</mo><mn>100</mn><mo>}</mo><mtext>&nbsp;(sweep&nbsp;axis)</mtext></mrow></math></div></td><td>The sign of a synapse comes from the source's transmitter class, never from the sign of w [1]. γ converts the dimensionless w into current units; it is declared and swept because the Phase 02 rule discarded the absolute synaptic scale. Monoamine neurons have no fast coupling at all — they act through [6].</td></tr><tr id="eq5"><td>[5]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Bump input (tonic drive)</b><div class="eqline"><math><mrow><msub><mi>I</mi><mi>i</mi></msub><mo>=</mo><mtext>drive</mtext><mo>·</mo><mfrac><mrow><mi>exp</mi><mo>(</mo><mo>−</mo><msup><mrow><mo>(</mo><msub><mtext>col</mtext><mi>i</mi></msub><mo>−</mo><mtext>centre</mtext><mo>)</mo></mrow><mn>2</mn></msup><mo>/</mo><mo>(</mo><mn>2</mn><msup><mi>σ</mi><mn>2</mn></msup><mo>)</mo><mo>)</mo></mrow><mtext>peak</mtext></mfrac></mrow></math></div><div class="eqline"><math><mrow><mi>σ</mi><mo>=</mo><mn>1.5</mn><mtext>&nbsp;columns;&nbsp;centre&nbsp;between&nbsp;C4&nbsp;and&nbsp;C5</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>weights&nbsp;[0.07,&nbsp;0.26,&nbsp;0.64,&nbsp;1.00,&nbsp;1.00,&nbsp;0.64,&nbsp;0.26,&nbsp;0.07]&nbsp;over&nbsp;C1–C8</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>drive</mtext><mo>∈</mo><mo>{</mo><mn>2</mn><mo>,</mo><mn>4</mn><mo>,</mo><mn>6</mn><mo>,</mo><mn>10</mn><mo>,</mo><mn>16</mn><mo>}</mo><mtext>&nbsp;(peak&nbsp;current)</mtext></mrow></math></div></td><td>Constant current into the eight hDeltaH neurons for the whole run, shaped as a Gaussian bump over their true column order. The sweep's drive value is the PEAK current (an isolated neuron's rheobase is I ≈ 4, so drive 4 is threshold at the bump centre). One fixed bump position; no other neuron receives tonic drive.</td></tr><tr id="eq6"><td>[6]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Monoamine tone and b modulation</b><div class="eqline"><math><mrow><msub><mi>m</mi><mi>j</mi></msub><mo>:</mo><mtext>&nbsp;leaky&nbsp;integral,&nbsp;</mtext><msub><mi>τ</mi><mi>m</mi></msub><mo>=</mo><mn>250</mn><mtext>&nbsp;ms,&nbsp;</mtext><mo>+</mo><mn>0.2</mn><mtext>&nbsp;per&nbsp;monoaminergic&nbsp;input&nbsp;spike</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>steady&nbsp;20&nbsp;Hz&nbsp;input</mtext><mo>⇒</mo><msub><mi>m</mi><mi>j</mi></msub><mo>=</mo><mn>1</mn></mrow></math></div><div class="eqline"><math><mrow><msub><mi>b</mi><mi>j</mi></msub><mo>=</mo><msub><mi>b</mi><mn>0</mn></msub><mo>+</mo><mi>Δ</mi><mi>b</mi><mo>·</mo><msub><mi>m</mi><mi>j</mi></msub></mrow></math></div><div class="eqline"><math><mrow><msub><mi>b</mi><mn>0</mn></msub><mo>=</mo><mn>0.2</mn><mo>,</mo><mtext>&nbsp;&nbsp;</mtext><mi>Δ</mi><mi>b</mi><mo>∈</mo><mo>{</mo><mn>0</mn><mo>,</mo><mn>0.03</mn><mo>,</mo><mn>0.06</mn><mo>}</mo></mrow></math></div></td><td>The declared monoamine convention: dopamine / serotonin / octopamine neurons send no fast current [4]; instead their activity builds a slow tone in each target that re-tunes the target's brake sensitivity b [3]. Δb = 0 is the inert control — same stimulation, no downstream effect. The prediction being read out: f0 [12] and damping [13] move together while the tone is up.</td></tr><tr id="eq7"><td>[7]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Firing rate and the activity gate</b><div class="eqline"><math><mrow><mtext>rate</mtext><mo>=</mo><mfrac><mtext>spikes&nbsp;in&nbsp;window</mtext><mtext>window&nbsp;length</mtext></mfrac><mtext>&nbsp;(Hz);&nbsp;steady&nbsp;window&nbsp;500–2000&nbsp;ms</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>gate:&nbsp;</mtext><msub><mtext>rate</mtext><mi>A</mi></msub><mo>≥</mo><mn>1</mn><mtext>&nbsp;Hz&nbsp;and&nbsp;</mtext><msub><mtext>rate</mtext><mi>B</mi></msub><mo>≥</mo><mn>1</mn><mtext>&nbsp;Hz</mtext></mrow></math></div></td><td>Rate A / rate B are each neuron's mean rate over the partial grid points [11]. The gate exists because coherence [8] between two quiet traces reads ≈ 1.000 without any synchrony — pairs that never pass are marked (silent) and get no rank.</td></tr><tr id="eq8"><td>[8]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Coherence (per pair)</b><div class="eqline"><math><mrow><msub><mi>C</mi><mtext>xy</mtext></msub><mo>(</mo><mi>f</mi><mo>)</mo><mo>=</mo><mfrac><msup><mrow><mo>|</mo><msub><mi>P</mi><mtext>xy</mtext></msub><mo>(</mo><mi>f</mi><mo>)</mo><mo>|</mo></mrow><mn>2</mn></msup><mrow><msub><mi>P</mi><mtext>xx</mtext></msub><mo>(</mo><mi>f</mi><mo>)</mo><mo>·</mo><msub><mi>P</mi><mtext>yy</mtext></msub><mo>(</mo><mi>f</mi><mo>)</mo></mrow></mfrac><mtext>&nbsp;(Welch)</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>pair&nbsp;value</mtext><mo>=</mo><munder><mi>max</mi><mrow><mn>2</mn><mo>≤</mo><mi>f</mi><mo>≤</mo><mn>80</mn><mtext>&nbsp;Hz</mtext></mrow></munder><msub><mi>C</mi><mtext>xy</mtext></msub><mo>(</mo><mi>f</mi><mo>)</mo></mrow></math></div><div class="eqline"><math><mrow><mtext>512-sample&nbsp;(256&nbsp;ms)&nbsp;Hann&nbsp;segments,&nbsp;50%&nbsp;overlap,&nbsp;steady&nbsp;window</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>mean&nbsp;coherence</mtext><mo>=</mo><mtext>average&nbsp;over&nbsp;partial&nbsp;points&nbsp;[11]</mtext></mrow></math></div></td><td>Coherence measures phase-consistency — how reliably the two traces move together at some frequency. It tests togetherness, not loop structure: a reciprocal resonator, one-way entrainment, and shared input can all score high, which is why the shuffled control [9] and the perturbation readouts [12][13] carry the discriminating weight.</td></tr><tr id="eq9"><td>[9]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Spearman ρ and the shuffled control</b><div class="eqline"><math><mrow><mi>ρ</mi><mo>=</mo><mi>corr</mi><mo>(</mo><mi>rank</mi><mo>(</mo><msub><mi>S</mi><mtext>post</mtext></msub><mo>)</mo><mo>,</mo><mi>rank</mi><mo>(</mo><mtext>coherence</mtext><mo>)</mo><mo>)</mo><mtext>&nbsp;per&nbsp;grid&nbsp;point</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>headline</mtext><mo>=</mo><mtext>mean&nbsp;</mtext><mi>ρ</mi><mtext>&nbsp;over&nbsp;partial&nbsp;points&nbsp;[11];&nbsp;gated&nbsp;</mtext><mi>ρ</mi><mtext>:&nbsp;pairs&nbsp;passing&nbsp;gate&nbsp;[7]</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>control:&nbsp;off-diagonal&nbsp;</mtext><mi>C</mi><mtext>&nbsp;values&nbsp;permuted&nbsp;(seed&nbsp;7)</mtext></mrow></math></div></td><td>This is the test of S: if S nominates real resonators, high-S pairs should cohere more than low-S pairs, and more than the same pairs do under shuffled wiring. The regime map shows raw ρ per grid point (real W); the headline reports raw and gated means, real vs shuffled.</td></tr><tr id="eq10"><td>[10]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Coherence rank and standout fraction</b><div class="eqline"><math><mrow><mtext>rank:&nbsp;firing&nbsp;pairs&nbsp;ordered&nbsp;by&nbsp;coherence,&nbsp;1&nbsp;=&nbsp;highest,&nbsp;ties&nbsp;averaged</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>mean&nbsp;coherence&nbsp;rank</mtext><mo>=</mo><mtext>mean&nbsp;position&nbsp;over&nbsp;ranked&nbsp;points</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>standout&nbsp;fraction</mtext><mo>=</mo><mfrac><mtext>ranked&nbsp;points&nbsp;in&nbsp;top&nbsp;5</mtext><mtext>ranked&nbsp;points</mtext></mfrac></mrow></math></div></td><td>Where the pair actually sits in the coherence queue, as opposed to where S predicted it would sit [2]. A standout fraction of 0.36 means the pair made the coherence top 5 at 36% of the points where it could be ranked.</td></tr><tr id="eq11"><td>[11]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Regimes (per grid point)</b><div class="eqline"><math><mrow><mtext>silent:&nbsp;mean&nbsp;rate</mtext><mo>&lt;</mo><mn>1</mn><mtext>&nbsp;Hz</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>locked:&nbsp;mean&nbsp;peak&nbsp;coherence</mtext><mo>≥</mo><mn>0.98</mn></mrow></math></div><div class="eqline"><math><mrow><mtext>else&nbsp;partial&nbsp;(from&nbsp;the&nbsp;real-W&nbsp;run)</mtext></mrow></math></div></td><td>Only partial points can discriminate S [9]: in silent points nothing fires, in locked points everything coheres with everything. All headline and per-pair statistics average over the partial points only.</td></tr><tr id="eq12"><td>[12]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>f0 and Δf0 (perturbation readout)</b><div class="eqline"><math><mrow><msub><mi>f</mi><mn>0</mn></msub><mo>=</mo><mi>argmax</mi><mtext>&nbsp;FFT&nbsp;peak,&nbsp;mean-centred&nbsp;window,&nbsp;2–80&nbsp;Hz</mtext></mrow></math></div><div class="eqline"><math><mrow><mi>Δ</mi><msub><mi>f</mi><mn>0</mn></msub><mo>=</mo><msub><mi>f</mi><mn>0</mn></msub><mtext>(stim&nbsp;1500–2500&nbsp;ms)</mtext><mo>−</mo><msub><mi>f</mi><mn>0</mn></msub><mtext>(baseline&nbsp;500–1500&nbsp;ms)</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>column</mtext><mo>=</mo><mtext>mean&nbsp;over&nbsp;targets,&nbsp;then&nbsp;9&nbsp;grid&nbsp;points&nbsp;[14]</mtext></mrow></math></div><div class="eqline"><math><mrow><mo>|</mo><mi>Δ</mi><msub><mi>f</mi><mn>0</mn></msub><mo>|</mo><mo>=</mo><mtext>mean&nbsp;of&nbsp;|per-target&nbsp;</mtext><mi>Δ</mi><msub><mi>f</mi><mn>0</mn></msub><mo>|</mo></mrow></math></div></td><td>The signed column carries direction (rhythm sped up or slowed down) and cancels when targets move opposite ways; the |Δ| column carries typical size, direction-blind. Together they show direction-consistency: |signed| ≈ |Δ| means every target moved the same way.</td></tr><tr id="eq13"><td>[13]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Damping proxy and Δdamping (perturbation readout)</b><div class="eqline"><math><mrow><msub><mi>τ</mi><mtext>damp</mtext></msub><mo>=</mo><mtext>first&nbsp;lag&nbsp;</mtext><mi>τ</mi><mtext>&nbsp;with&nbsp;</mtext><mfrac><mrow><mi>R</mi><mo>(</mo><mi>τ</mi><mo>)</mo></mrow><mrow><mi>R</mi><mo>(</mo><mn>0</mn><mo>)</mo></mrow></mfrac><mo>&lt;</mo><mfrac><mn>1</mn><mi>e</mi></mfrac></mrow></math></div><div class="eqline"><math><mrow><mi>Δ</mi><mtext>damping</mtext><mo>,</mo><mtext>&nbsp;</mtext><mo>|</mo><mi>Δ</mi><mtext>damping</mtext><mo>|</mo><mtext>&nbsp;formed&nbsp;exactly&nbsp;as&nbsp;in&nbsp;[12]</mtext></mrow></math></div></td><td>R(τ) is the window's autocorrelation at lag τ, so the damping time is a decorrelation time: how long the trace keeps resembling itself, in ms (linearly interpolated; right-censored at the window length if R never falls below 1/e; NaN for a zero-variance window). Positive Δ = the trace decorrelates more slowly during stimulation (longer memory); negative = faster. It is a proxy measured on the trace, not a fitted decay constant and not the brake parameter b itself [3][6] — it can plateau when traces switch regime, so f0 [12] is the cleaner of the two readouts.</td></tr><tr id="eq14"><td>[14]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Perturbation protocol</b><div class="eqline"><math><mrow><mtext>stimulate&nbsp;one&nbsp;monoamine&nbsp;neuron:&nbsp;</mtext><mo>+</mo><mn>10</mn><mtext>&nbsp;units,&nbsp;1500–2500&nbsp;ms</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>baseline&nbsp;500–1500&nbsp;ms;&nbsp;recovery&nbsp;1000&nbsp;ms;&nbsp;bump&nbsp;[5]&nbsp;on&nbsp;throughout</mtext></mrow></math></div><div class="eqline"><math><mrow><mn>9</mn><mtext>&nbsp;grid&nbsp;points&nbsp;</mtext><mo>×</mo><mtext>&nbsp;</mtext><mi>Δ</mi><mi>b</mi><mtext>&nbsp;[6]</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>targets:&nbsp;nonzero&nbsp;</mtext><mi>W</mi><mtext>&nbsp;edge&nbsp;from&nbsp;perturbed;&nbsp;non-targets:&nbsp;all&nbsp;others</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>mean&nbsp;tone</mtext><mo>=</mo><mtext>mean&nbsp;</mtext><msub><mi>m</mi><mi>j</mi></msub><mtext>&nbsp;over&nbsp;targets&nbsp;(stim&nbsp;window),&nbsp;averaged&nbsp;over&nbsp;episodes</mtext></mrow></math></div></td><td>The Δb = 0 rows are the control: the same stimulation with the modulation switched off must move nothing downstream. Target vs non-target contrast is the specificity test — a real b-modulation effect moves targets and leaves non-targets put.</td></tr><tr id="eq15"><td>[15]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>PCI grid (perturbational complexity, simulation analogue)</b><div class="eqline"><math><mrow><msub><mi>x</mi><mi>j</mi></msub><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mn>1</mn><mtext>&nbsp;iff&nbsp;</mtext><mtext>mean&nbsp;</mtext><msub><mi>v</mi><mi>j</mi></msub><mtext>&nbsp;in&nbsp;bin&nbsp;</mtext><mi>t</mi><mo>&gt;</mo><msub><mi>μ</mi><mi>j</mi></msub><mo>+</mo><mi>k</mi><msub><mi>σ</mi><mi>j</mi></msub></mrow></math></div><div class="eqline"><math><mrow><msub><mi>μ</mi><mi>j</mi></msub><mo>,</mo><mtext>&nbsp;</mtext><msub><mi>σ</mi><mi>j</mi></msub><mtext>&nbsp;from&nbsp;baseline&nbsp;bins&nbsp;500–2000&nbsp;ms;&nbsp;</mtext><mi>k</mi><mo>=</mo><mn>2</mn><mtext>,&nbsp;bin&nbsp;</mtext><mn>4</mn><mtext>&nbsp;ms</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>response&nbsp;2000–3000&nbsp;ms&nbsp;(FB5U&nbsp;pulse&nbsp;onset&nbsp;to&nbsp;run&nbsp;end);&nbsp;166&nbsp;ACh&nbsp;neurons&nbsp;×&nbsp;250&nbsp;bins</mtext></mrow></math></div><div class="eqline"><math><mrow><mi>p</mi><mo>=</mo><mtext>density&nbsp;of&nbsp;1s</mtext><mo>,</mo><mtext>&nbsp;&nbsp;</mtext><mi>H</mi><mo>=</mo><mo>−</mo><mi>p</mi><msub><mi>log</mi><mn>2</mn></msub><mi>p</mi><mo>−</mo><mo>(</mo><mn>1</mn><mo>−</mo><mi>p</mi><mo>)</mo><msub><mi>log</mi><mn>2</mn></msub><mo>(</mo><mn>1</mn><mo>−</mo><mi>p</mi><mo>)</mo></mrow></math></div><div class="eqline"><math><mrow><mi>L</mi><mo>=</mo><mn>166</mn><mo>×</mo><mn>250</mn><mo>=</mo><mn>41500</mn><mtext>&nbsp;bits,&nbsp;flattened&nbsp;neuron-by-neuron</mtext></mrow></math></div><div class="eqline"><math><mrow><mi>c</mi><mo>=</mo><mtext>LZ76&nbsp;phrase&nbsp;count</mtext><mo>,</mo><mtext>&nbsp;&nbsp;</mtext><msub><mi>c</mi><mtext>max</mtext></msub><mo>=</mo><mfrac><mrow><mi>L</mi><mi>H</mi></mrow><mrow><msub><mi>log</mi><mn>2</mn></msub><mo>(</mo><mi>L</mi><mi>H</mi><mo>)</mo></mrow></mfrac></mrow></math></div><div class="eqline"><math><mrow><mtext>PCI</mtext><mo>=</mo><mfrac><mi>c</mi><msub><mi>c</mi><mtext>max</mtext></msub></mfrac><mtext>&nbsp;(density&nbsp;0&nbsp;or&nbsp;1&nbsp;⇒&nbsp;PCI&nbsp;=&nbsp;0)</mtext></mrow></math></div></td><td>One PCI value per gain × drive grid point, from that point's real-W sweep run: the perturbation is the FB5U pulse at 2000 ms, the readout is the 166 acetylcholine neurons only (the cholinergic population a recording can see; the other 251 neurons are simulated but not read out here). Each neuron's voltage is binarised against its own baseline: active in a 4 ms response bin when the bin-mean voltage exceeds the baseline bin-mean mean μ plus k = 2 baseline SDs σ (population SD over the 500–2000 ms baseline bins). The binary matrix is flattened neuron-by-neuron and compressed with Lempel-Ziv (LZ76): c counts the distinct phrases in the parsing, and the Casali normalisation divides by the theoretical maximum phrase count for a matrix of this size and density. High PCI = the pulse response is widespread and varied; low PCI = it dies locally or everything does the same thing. This is a SIMULATION ANALOGUE of the clinical PCI (Casali et al.), not the clinical index: no source modelling, ground-truth neurons instead of electrodes, and a 10 ms current pulse instead of TMS. Caveat: where the baseline is silent, σ ≈ 0 and binarisation is nearly trivial — almost any depolarisation counts as active — so PCI there can saturate or mostly measure ignition size; the grid exists to show where PCI actually discriminates. Threshold and bin-width sensitivity (k = 1.5, 3; bins 2, 8 ms) is in phase5-sim-v8-sweep.csv, not the dashboard: this grid is deliberately the only PCI number shown.</td></tr></table>
+  <summary><b>Computational codex</b> (16 entries; [1]-[15] as v8
+  dashboard, [16] inhibition)</summary>
+  <table class="codex"><tr id="eq1"><td>[1]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Unified weight w (Phase 02)</b><div class="eqline"><math><mrow><mi>w</mi><mo>=</mo><mi>s</mi><mo>·</mo><mi>tanh</mi><mo>(</mo><mi>α</mi><mo>·</mo><mi>ln</mi><mfrac><msub><mtext>post</mtext><mi>z</mi></msub><mrow><msub><mtext>pre</mtext><mi>z</mi></msub><mo>+</mo><mi>ε</mi></mrow></mfrac><mo>)</mo></mrow></math></div><div class="eqline"><math><mrow><mi>s</mi><mo>=</mo><mfrac><mrow><msub><mtext>pre</mtext><mi>z</mi></msub><mo>+</mo><msub><mtext>post</mtext><mi>z</mi></msub></mrow><mn>2</mn></mfrac></mrow></math></div><div class="eqline"><math><mrow><mi>α</mi><mo>=</mo><mn>1</mn><mo>,</mo><mtext>&nbsp;&nbsp;</mtext><mi>ε</mi><mo>=</mo><mn>0.1</mn></mrow></math></div></td><td>One signed number per directed connection, built from the two FlyBrainLab prominence scores (pre_z, post_z). The sign says which side's z is larger — pre- vs post-dominance — NOT excitation vs inhibition. |w| feeds the coupling [4] and G [2].</td></tr><tr id="eq2"><td>[2]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Resonator score S_post</b><div class="eqline"><math><mrow><mi>G</mi><mo>=</mo><msqrt><mrow><mo>|</mo><msub><mi>w</mi><mtext>ab</mtext></msub><mo>|</mo><mo>·</mo><mo>|</mo><msub><mi>w</mi><mtext>ba</mtext></msub><mo>|</mo></mrow></msqrt></mrow></math></div><div class="eqline"><math><mrow><msub><mi>E</mi><mtext>post</mtext></msub><mo>=</mo><msqrt><mrow><msub><mtext>post</mtext><mi>z</mi></msub><mo>(</mo><mi>a</mi><mo>→</mo><mi>b</mi><mo>)</mo><mo>·</mo><msub><mtext>post</mtext><mi>z</mi></msub><mo>(</mo><mi>b</mi><mo>→</mo><mi>a</mi><mo>)</mo></mrow></msqrt></mrow></math></div><div class="eqline"><math><mrow><msub><mi>S</mi><mtext>post</mtext></msub><mo>=</mo><mi>G</mi><mo>·</mo><msub><mi>E</mi><mtext>post</mtext></msub></mrow></math></div></td><td>Defined only for reciprocal pairs (a→b and b→a both present). S rank is the pair's position when all 1,157 reciprocal pairs are ordered by S_post (1 = highest). S is the hypothesis under test: it never enters the dynamics and is only compared against the simulated coherence afterwards [9].</td></tr><tr id="eq3"><td>[3]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Neuron equations (Izhikevich, regular-spiking)</b><div class="eqline"><math><mrow><mfrac><mrow><mi>d</mi><mi>v</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><mn>0.04</mn><msup><mi>v</mi><mn>2</mn></msup><mo>+</mo><mn>5</mn><mi>v</mi><mo>+</mo><mn>140</mn><mo>−</mo><mi>u</mi><mo>+</mo><mi>I</mi></mrow></math></div><div class="eqline"><math><mrow><mfrac><mrow><mi>d</mi><mi>u</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><mi>a</mi><mo>(</mo><mi>b</mi><mi>v</mi><mo>−</mo><mi>u</mi><mo>)</mo></mrow></math></div><div class="eqline"><math><mrow><mi>v</mi><mo>≥</mo><mn>30</mn><mo>⇒</mo><mi>v</mi><mo>←</mo><mi>c</mi><mo>,</mo><mtext>&nbsp;&nbsp;</mtext><mi>u</mi><mo>←</mo><mi>u</mi><mo>+</mo><mi>d</mi></mrow></math></div><div class="eqline"><math><mrow><mi>a</mi><mo>=</mo><mn>0.02</mn><mo>,</mo><mtext>&nbsp;</mtext><mi>b</mi><mo>=</mo><mn>0.2</mn><mo>,</mo><mtext>&nbsp;</mtext><mi>c</mi><mo>=</mo><mo>−</mo><mn>65</mn><mo>,</mo><mtext>&nbsp;</mtext><mi>d</mi><mo>=</mo><mn>8</mn><mo>;</mo><mtext>&nbsp;&nbsp;dt&nbsp;=&nbsp;0.5&nbsp;ms</mtext></mrow></math></div></td><td>v is voltage, u the recovery variable (the brake: u is pulled toward b·v and subtracts from v's growth). Regular-spiking parameters make every neuron an integrator by design — no neuron rings on its own, so any resonance is loop-born. I is the total input current: bump drive [5] plus synaptic current [4].</td></tr><tr id="eq4"><td>[4]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Fast coupling</b><div class="eqline"><math><mrow><mi>C</mi><mo>[</mo><mtext>to,&nbsp;from</mtext><mo>]</mo><mo>=</mo><mtext>sign(transmitter&nbsp;of&nbsp;source)</mtext><mo>·</mo><mo>|</mo><mi>w</mi><mo>|</mo></mrow></math></div><div class="eqline"><math><mrow><mtext>ACh&nbsp;</mtext><mo>+</mo><mn>1</mn><mo>,</mo><mtext>&nbsp;Glu&nbsp;</mtext><mo>−</mo><mn>1</mn><mo>,</mo><mtext>&nbsp;GABA&nbsp;</mtext><mo>−</mo><mn>1</mn><mo>,</mo><mtext>&nbsp;monoamine&nbsp;</mtext><mn>0</mn></mrow></math></div><div class="eqline"><math><mrow><mtext>spike:&nbsp;</mtext><msub><mi>I</mi><mtext>syn</mtext></msub><mo>+=</mo><mi>γ</mi><mo>·</mo><mi>C</mi><mo>[</mo><mtext>to,&nbsp;from</mtext><mo>]</mo><mo>,</mo><mtext>&nbsp;decay&nbsp;</mtext><msup><mi>e</mi><mrow><mo>−</mo><mi>t</mi><mo>/</mo><msub><mi>τ</mi><mtext>syn</mtext></msub></mrow></msup><mo>,</mo><mtext>&nbsp;</mtext><msub><mi>τ</mi><mtext>syn</mtext></msub><mo>=</mo><mn>5</mn><mtext>&nbsp;ms</mtext></mrow></math></div><div class="eqline"><math><mrow><mi>γ</mi><mo>∈</mo><mo>{</mo><mn>10</mn><mo>,</mo><mn>20</mn><mo>,</mo><mn>30</mn><mo>,</mo><mn>60</mn><mo>,</mo><mn>100</mn><mo>}</mo><mtext>&nbsp;(sweep&nbsp;axis)</mtext></mrow></math></div></td><td>The sign of a synapse comes from the source's transmitter class, never from the sign of w [1]. γ converts the dimensionless w into current units; it is declared and swept because the Phase 02 rule discarded the absolute synaptic scale. Monoamine neurons have no fast coupling at all — they act through [6].</td></tr><tr id="eq5"><td>[5]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Bump input (tonic drive)</b><div class="eqline"><math><mrow><msub><mi>I</mi><mi>i</mi></msub><mo>=</mo><mtext>drive</mtext><mo>·</mo><mfrac><mrow><mi>exp</mi><mo>(</mo><mo>−</mo><msup><mrow><mo>(</mo><msub><mtext>col</mtext><mi>i</mi></msub><mo>−</mo><mtext>centre</mtext><mo>)</mo></mrow><mn>2</mn></msup><mo>/</mo><mo>(</mo><mn>2</mn><msup><mi>σ</mi><mn>2</mn></msup><mo>)</mo><mo>)</mo></mrow><mtext>peak</mtext></mfrac></mrow></math></div><div class="eqline"><math><mrow><mi>σ</mi><mo>=</mo><mn>1.5</mn><mtext>&nbsp;columns;&nbsp;centre&nbsp;between&nbsp;C4&nbsp;and&nbsp;C5</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>weights&nbsp;[0.07,&nbsp;0.26,&nbsp;0.64,&nbsp;1.00,&nbsp;1.00,&nbsp;0.64,&nbsp;0.26,&nbsp;0.07]&nbsp;over&nbsp;C1–C8</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>drive</mtext><mo>∈</mo><mo>{</mo><mn>2</mn><mo>,</mo><mn>4</mn><mo>,</mo><mn>6</mn><mo>,</mo><mn>10</mn><mo>,</mo><mn>16</mn><mo>}</mo><mtext>&nbsp;(peak&nbsp;current)</mtext></mrow></math></div></td><td>Constant current into the eight hDeltaH neurons for the whole run, shaped as a Gaussian bump over their true column order. The sweep's drive value is the PEAK current (an isolated neuron's rheobase is I ≈ 4, so drive 4 is threshold at the bump centre). One fixed bump position; no other neuron receives tonic drive.</td></tr><tr id="eq6"><td>[6]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Monoamine tone and b modulation</b><div class="eqline"><math><mrow><msub><mi>m</mi><mi>j</mi></msub><mo>:</mo><mtext>&nbsp;leaky&nbsp;integral,&nbsp;</mtext><msub><mi>τ</mi><mi>m</mi></msub><mo>=</mo><mn>250</mn><mtext>&nbsp;ms,&nbsp;</mtext><mo>+</mo><mn>0.2</mn><mtext>&nbsp;per&nbsp;monoaminergic&nbsp;input&nbsp;spike</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>steady&nbsp;20&nbsp;Hz&nbsp;input</mtext><mo>⇒</mo><msub><mi>m</mi><mi>j</mi></msub><mo>=</mo><mn>1</mn></mrow></math></div><div class="eqline"><math><mrow><msub><mi>b</mi><mi>j</mi></msub><mo>=</mo><msub><mi>b</mi><mn>0</mn></msub><mo>+</mo><mi>Δ</mi><mi>b</mi><mo>·</mo><msub><mi>m</mi><mi>j</mi></msub></mrow></math></div><div class="eqline"><math><mrow><msub><mi>b</mi><mn>0</mn></msub><mo>=</mo><mn>0.2</mn><mo>,</mo><mtext>&nbsp;&nbsp;</mtext><mi>Δ</mi><mi>b</mi><mo>∈</mo><mo>{</mo><mn>0</mn><mo>,</mo><mn>0.03</mn><mo>,</mo><mn>0.06</mn><mo>}</mo></mrow></math></div></td><td>The declared monoamine convention: dopamine / serotonin / octopamine neurons send no fast current [4]; instead their activity builds a slow tone in each target that re-tunes the target's brake sensitivity b [3]. Δb = 0 is the inert control — same stimulation, no downstream effect. The prediction being read out: f0 [12] and damping [13] move together while the tone is up.</td></tr><tr id="eq7"><td>[7]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Firing rate and the activity gate</b><div class="eqline"><math><mrow><mtext>rate</mtext><mo>=</mo><mfrac><mtext>spikes&nbsp;in&nbsp;window</mtext><mtext>window&nbsp;length</mtext></mfrac><mtext>&nbsp;(Hz);&nbsp;steady&nbsp;window&nbsp;500–2000&nbsp;ms</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>gate:&nbsp;</mtext><msub><mtext>rate</mtext><mi>A</mi></msub><mo>≥</mo><mn>1</mn><mtext>&nbsp;Hz&nbsp;and&nbsp;</mtext><msub><mtext>rate</mtext><mi>B</mi></msub><mo>≥</mo><mn>1</mn><mtext>&nbsp;Hz</mtext></mrow></math></div></td><td>Rate A / rate B are each neuron's mean rate over the partial grid points [11]. The gate exists because coherence [8] between two quiet traces reads ≈ 1.000 without any synchrony — pairs that never pass are marked (silent) and get no rank.</td></tr><tr id="eq8"><td>[8]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Coherence (per pair)</b><div class="eqline"><math><mrow><msub><mi>C</mi><mtext>xy</mtext></msub><mo>(</mo><mi>f</mi><mo>)</mo><mo>=</mo><mfrac><msup><mrow><mo>|</mo><msub><mi>P</mi><mtext>xy</mtext></msub><mo>(</mo><mi>f</mi><mo>)</mo><mo>|</mo></mrow><mn>2</mn></msup><mrow><msub><mi>P</mi><mtext>xx</mtext></msub><mo>(</mo><mi>f</mi><mo>)</mo><mo>·</mo><msub><mi>P</mi><mtext>yy</mtext></msub><mo>(</mo><mi>f</mi><mo>)</mo></mrow></mfrac><mtext>&nbsp;(Welch)</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>pair&nbsp;value</mtext><mo>=</mo><munder><mi>max</mi><mrow><mn>2</mn><mo>≤</mo><mi>f</mi><mo>≤</mo><mn>80</mn><mtext>&nbsp;Hz</mtext></mrow></munder><msub><mi>C</mi><mtext>xy</mtext></msub><mo>(</mo><mi>f</mi><mo>)</mo></mrow></math></div><div class="eqline"><math><mrow><mtext>512-sample&nbsp;(256&nbsp;ms)&nbsp;Hann&nbsp;segments,&nbsp;50%&nbsp;overlap,&nbsp;steady&nbsp;window</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>mean&nbsp;coherence</mtext><mo>=</mo><mtext>average&nbsp;over&nbsp;partial&nbsp;points&nbsp;[11]</mtext></mrow></math></div></td><td>Coherence measures phase-consistency — how reliably the two traces move together at some frequency. It tests togetherness, not loop structure: a reciprocal resonator, one-way entrainment, and shared input can all score high, which is why the shuffled control [9] and the perturbation readouts [12][13] carry the discriminating weight.</td></tr><tr id="eq9"><td>[9]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Spearman ρ and the shuffled control</b><div class="eqline"><math><mrow><mi>ρ</mi><mo>=</mo><mi>corr</mi><mo>(</mo><mi>rank</mi><mo>(</mo><msub><mi>S</mi><mtext>post</mtext></msub><mo>)</mo><mo>,</mo><mi>rank</mi><mo>(</mo><mtext>coherence</mtext><mo>)</mo><mo>)</mo><mtext>&nbsp;per&nbsp;grid&nbsp;point</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>headline</mtext><mo>=</mo><mtext>mean&nbsp;</mtext><mi>ρ</mi><mtext>&nbsp;over&nbsp;partial&nbsp;points&nbsp;[11];&nbsp;gated&nbsp;</mtext><mi>ρ</mi><mtext>:&nbsp;pairs&nbsp;passing&nbsp;gate&nbsp;[7]</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>control:&nbsp;off-diagonal&nbsp;</mtext><mi>C</mi><mtext>&nbsp;values&nbsp;permuted&nbsp;(seed&nbsp;7)</mtext></mrow></math></div></td><td>This is the test of S: if S nominates real resonators, high-S pairs should cohere more than low-S pairs, and more than the same pairs do under shuffled wiring. The regime map shows raw ρ per grid point (real W); the headline reports raw and gated means, real vs shuffled.</td></tr><tr id="eq10"><td>[10]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Coherence rank and standout fraction</b><div class="eqline"><math><mrow><mtext>rank:&nbsp;firing&nbsp;pairs&nbsp;ordered&nbsp;by&nbsp;coherence,&nbsp;1&nbsp;=&nbsp;highest,&nbsp;ties&nbsp;averaged</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>mean&nbsp;coherence&nbsp;rank</mtext><mo>=</mo><mtext>mean&nbsp;position&nbsp;over&nbsp;ranked&nbsp;points</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>standout&nbsp;fraction</mtext><mo>=</mo><mfrac><mtext>ranked&nbsp;points&nbsp;in&nbsp;top&nbsp;5</mtext><mtext>ranked&nbsp;points</mtext></mfrac></mrow></math></div></td><td>Where the pair actually sits in the coherence queue, as opposed to where S predicted it would sit [2]. A standout fraction of 0.36 means the pair made the coherence top 5 at 36% of the points where it could be ranked.</td></tr><tr id="eq11"><td>[11]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Regimes (per grid point)</b><div class="eqline"><math><mrow><mtext>silent:&nbsp;mean&nbsp;rate</mtext><mo>&lt;</mo><mn>1</mn><mtext>&nbsp;Hz</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>locked:&nbsp;mean&nbsp;peak&nbsp;coherence</mtext><mo>≥</mo><mn>0.98</mn></mrow></math></div><div class="eqline"><math><mrow><mtext>else&nbsp;partial&nbsp;(from&nbsp;the&nbsp;real-W&nbsp;run)</mtext></mrow></math></div></td><td>Only partial points can discriminate S [9]: in silent points nothing fires, in locked points everything coheres with everything. All headline and per-pair statistics average over the partial points only.</td></tr><tr id="eq12"><td>[12]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>f0 and Δf0 (perturbation readout)</b><div class="eqline"><math><mrow><msub><mi>f</mi><mn>0</mn></msub><mo>=</mo><mi>argmax</mi><mtext>&nbsp;FFT&nbsp;peak,&nbsp;mean-centred&nbsp;window,&nbsp;2–80&nbsp;Hz</mtext></mrow></math></div><div class="eqline"><math><mrow><mi>Δ</mi><msub><mi>f</mi><mn>0</mn></msub><mo>=</mo><msub><mi>f</mi><mn>0</mn></msub><mtext>(stim&nbsp;1500–2500&nbsp;ms)</mtext><mo>−</mo><msub><mi>f</mi><mn>0</mn></msub><mtext>(baseline&nbsp;500–1500&nbsp;ms)</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>column</mtext><mo>=</mo><mtext>mean&nbsp;over&nbsp;targets,&nbsp;then&nbsp;9&nbsp;grid&nbsp;points&nbsp;[14]</mtext></mrow></math></div><div class="eqline"><math><mrow><mo>|</mo><mi>Δ</mi><msub><mi>f</mi><mn>0</mn></msub><mo>|</mo><mo>=</mo><mtext>mean&nbsp;of&nbsp;|per-target&nbsp;</mtext><mi>Δ</mi><msub><mi>f</mi><mn>0</mn></msub><mo>|</mo></mrow></math></div></td><td>The signed column carries direction (rhythm sped up or slowed down) and cancels when targets move opposite ways; the |Δ| column carries typical size, direction-blind. Together they show direction-consistency: |signed| ≈ |Δ| means every target moved the same way.</td></tr><tr id="eq13"><td>[13]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Damping proxy and Δdamping (perturbation readout)</b><div class="eqline"><math><mrow><msub><mi>τ</mi><mtext>damp</mtext></msub><mo>=</mo><mtext>first&nbsp;lag&nbsp;</mtext><mi>τ</mi><mtext>&nbsp;with&nbsp;</mtext><mfrac><mrow><mi>R</mi><mo>(</mo><mi>τ</mi><mo>)</mo></mrow><mrow><mi>R</mi><mo>(</mo><mn>0</mn><mo>)</mo></mrow></mfrac><mo>&lt;</mo><mfrac><mn>1</mn><mi>e</mi></mfrac></mrow></math></div><div class="eqline"><math><mrow><mi>Δ</mi><mtext>damping</mtext><mo>,</mo><mtext>&nbsp;</mtext><mo>|</mo><mi>Δ</mi><mtext>damping</mtext><mo>|</mo><mtext>&nbsp;formed&nbsp;exactly&nbsp;as&nbsp;in&nbsp;[12]</mtext></mrow></math></div></td><td>R(τ) is the window's autocorrelation at lag τ, so the damping time is a decorrelation time: how long the trace keeps resembling itself, in ms (linearly interpolated; right-censored at the window length if R never falls below 1/e; NaN for a zero-variance window). Positive Δ = the trace decorrelates more slowly during stimulation (longer memory); negative = faster. It is a proxy measured on the trace, not a fitted decay constant and not the brake parameter b itself [3][6] — it can plateau when traces switch regime, so f0 [12] is the cleaner of the two readouts.</td></tr><tr id="eq14"><td>[14]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Perturbation protocol</b><div class="eqline"><math><mrow><mtext>stimulate&nbsp;one&nbsp;monoamine&nbsp;neuron:&nbsp;</mtext><mo>+</mo><mn>10</mn><mtext>&nbsp;units,&nbsp;1500–2500&nbsp;ms</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>baseline&nbsp;500–1500&nbsp;ms;&nbsp;recovery&nbsp;1000&nbsp;ms;&nbsp;bump&nbsp;[5]&nbsp;on&nbsp;throughout</mtext></mrow></math></div><div class="eqline"><math><mrow><mn>9</mn><mtext>&nbsp;grid&nbsp;points&nbsp;</mtext><mo>×</mo><mtext>&nbsp;</mtext><mi>Δ</mi><mi>b</mi><mtext>&nbsp;[6]</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>targets:&nbsp;nonzero&nbsp;</mtext><mi>W</mi><mtext>&nbsp;edge&nbsp;from&nbsp;perturbed;&nbsp;non-targets:&nbsp;all&nbsp;others</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>mean&nbsp;tone</mtext><mo>=</mo><mtext>mean&nbsp;</mtext><msub><mi>m</mi><mi>j</mi></msub><mtext>&nbsp;over&nbsp;targets&nbsp;(stim&nbsp;window),&nbsp;averaged&nbsp;over&nbsp;episodes</mtext></mrow></math></div></td><td>The Δb = 0 rows are the control: the same stimulation with the modulation switched off must move nothing downstream. Target vs non-target contrast is the specificity test — a real b-modulation effect moves targets and leaves non-targets put.</td></tr><tr id="eq15"><td>[15]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>PCI grid (perturbational complexity, simulation analogue)</b><div class="eqline"><math><mrow><msub><mi>x</mi><mi>j</mi></msub><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><mn>1</mn><mtext>&nbsp;iff&nbsp;</mtext><mtext>mean&nbsp;</mtext><msub><mi>v</mi><mi>j</mi></msub><mtext>&nbsp;in&nbsp;bin&nbsp;</mtext><mi>t</mi><mo>&gt;</mo><msub><mi>μ</mi><mi>j</mi></msub><mo>+</mo><mi>k</mi><msub><mi>σ</mi><mi>j</mi></msub></mrow></math></div><div class="eqline"><math><mrow><msub><mi>μ</mi><mi>j</mi></msub><mo>,</mo><mtext>&nbsp;</mtext><msub><mi>σ</mi><mi>j</mi></msub><mtext>&nbsp;from&nbsp;baseline&nbsp;bins&nbsp;500–2000&nbsp;ms;&nbsp;</mtext><mi>k</mi><mo>=</mo><mn>2</mn><mtext>,&nbsp;bin&nbsp;</mtext><mn>4</mn><mtext>&nbsp;ms</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>response&nbsp;2000–3000&nbsp;ms&nbsp;(FB5U&nbsp;pulse&nbsp;onset&nbsp;to&nbsp;run&nbsp;end);&nbsp;166&nbsp;ACh&nbsp;neurons&nbsp;×&nbsp;250&nbsp;bins</mtext></mrow></math></div><div class="eqline"><math><mrow><mi>p</mi><mo>=</mo><mtext>density&nbsp;of&nbsp;1s</mtext><mo>,</mo><mtext>&nbsp;&nbsp;</mtext><mi>H</mi><mo>=</mo><mo>−</mo><mi>p</mi><msub><mi>log</mi><mn>2</mn></msub><mi>p</mi><mo>−</mo><mo>(</mo><mn>1</mn><mo>−</mo><mi>p</mi><mo>)</mo><msub><mi>log</mi><mn>2</mn></msub><mo>(</mo><mn>1</mn><mo>−</mo><mi>p</mi><mo>)</mo></mrow></math></div><div class="eqline"><math><mrow><mi>L</mi><mo>=</mo><mn>166</mn><mo>×</mo><mn>250</mn><mo>=</mo><mn>41500</mn><mtext>&nbsp;bits,&nbsp;flattened&nbsp;neuron-by-neuron</mtext></mrow></math></div><div class="eqline"><math><mrow><mi>c</mi><mo>=</mo><mtext>LZ76&nbsp;phrase&nbsp;count</mtext><mo>,</mo><mtext>&nbsp;&nbsp;</mtext><msub><mi>c</mi><mtext>max</mtext></msub><mo>=</mo><mfrac><mrow><mi>L</mi><mi>H</mi></mrow><mrow><msub><mi>log</mi><mn>2</mn></msub><mo>(</mo><mi>L</mi><mi>H</mi><mo>)</mo></mrow></mfrac></mrow></math></div><div class="eqline"><math><mrow><mtext>PCI</mtext><mo>=</mo><mfrac><mi>c</mi><msub><mi>c</mi><mtext>max</mtext></msub></mfrac><mtext>&nbsp;(density&nbsp;0&nbsp;or&nbsp;1&nbsp;⇒&nbsp;PCI&nbsp;=&nbsp;0)</mtext></mrow></math></div></td><td>One PCI value per gain × drive grid point, from that point's real-W sweep run: the perturbation is the FB5U pulse at 2000 ms, the readout is the 166 acetylcholine neurons only (the cholinergic population a recording can see; the other 251 neurons are simulated but not read out here). Each neuron's voltage is binarised against its own baseline: active in a 4 ms response bin when the bin-mean voltage exceeds the baseline bin-mean mean μ plus k = 2 baseline SDs σ (population SD over the 500–2000 ms baseline bins). The binary matrix is flattened neuron-by-neuron and compressed with Lempel-Ziv (LZ76): c counts the distinct phrases in the parsing, and the Casali normalisation divides by the theoretical maximum phrase count for a matrix of this size and density. High PCI = the pulse response is widespread and varied; low PCI = it dies locally or everything does the same thing. This is a SIMULATION ANALOGUE of the clinical PCI (Casali et al.), not the clinical index: no source modelling, ground-truth neurons instead of electrodes, and a 10 ms current pulse instead of TMS. Caveat: where the baseline is silent, σ ≈ 0 and binarisation is nearly trivial — almost any depolarisation counts as active — so PCI there can saturate or mostly measure ignition size; the grid exists to show where PCI actually discriminates. Threshold and bin-width sensitivity (k = 1.5, 3; bins 2, 8 ms) is in phase5-sim-v8-sweep.csv, not the dashboard: this grid is deliberately the only PCI number shown.</td></tr><tr id="eq16"><td>[16]<br><a class="fn" href="#top" onclick="history.back();return false">&#8593; return</a></td><td style="width:42%"><b>Inhibition (anesthetic) impact factor</b><div class="eqline"><math><mrow><mtext>effective coupling</mtext><mo>=</mo><mi>γ</mi><mo>·</mo><mi>w</mi><mo>·</mo><mtext>impact(source class,&nbsp;t)</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>impact</mtext><mo>=</mo><mtext>max(0.02,&nbsp;1&nbsp;−&nbsp;E</mtext><msub><mtext>max</mtext><mtext>class</mtext></msub><mtext>&nbsp;·&nbsp;Hill)</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>Hill</mtext><mo>=</mo><mfrac><msup><mtext>dose</mtext><mi>n</mi></msup><mrow><msup><mtext>EC50</mtext><mi>n</mi></msup><mo>+</mo><msup><mtext>dose</mtext><mi>n</mi></msup></mrow></mfrac><mtext>&nbsp;&nbsp;dose, EC50 ∈ [0,1]</mtext></mrow></math></div><div class="eqline"><math><mrow><mtext>onset: impact 1 -&gt; full over [onset, onset+ramp] ms (smoothstep)</mtext></mrow></math></div></td><td>Bruno's spec (2026-12-14): anesthetics impair excitatory transmission, small effect on inhibitory — applied as known, adjustable. The synapses are still there but have less effect, so an impact factor scales synaptic effect [4] and driven input current; the weight W [1] is untouched, and monoamine release / tone [6] is NOT scaled (delta_b modulation survives anesthesia in this model). Compounds: ethanol / isoflurane (ACh Emax 0.9, Glu/GABA 0.2); gaboxadol, a GABA agonist, ENHANCES GABA impact (Emax -1.0, impact up to 2x, ACh near normal) — sedation by the opposite mechanism, a control condition; ketamine mechanism unsure (Bruno) — modelled as glutamate-impact suppression (Glu Emax 0.8), a DECLARED ASSUMPTION, not a claim. Dose is normalised 0 -&gt; 1 with EC50 in 0 -&gt; 1 (Bruno's preference, not mg/ml or %atm); graded Hill dose-response. Onset delay + ramp model drug application partway through a run; real onset is seconds and washout minutes, so sim ms are a declared time compression. Perturbation current injection itself is unscaled (it is an experimental stimulus, not transmission); its synaptic consequences are scaled. The PCI-vs-dose sweep runs the current config at dose 0, 0.1, … 1.0 (each saved) — the curve Bruno asked to see.</td></tr></table>
  </details></div>
 
 </div>
@@ -1399,6 +1581,145 @@ function bindPair(r, n){
   $(n).addEventListener("input", () => { $(r).value = $(n).value; });
 }
 bindPair("gain-r","gain"); bindPair("drive-r","drive");
+bindPair("inhib_dose-r","inhib_dose");
+const COMPOUND_PRESETS = {
+  none:       {ach: 0.0, glu: 0.0, gaba: 0.0},
+  ethanol:    {ach: 0.9, glu: 0.2, gaba: 0.2},
+  isoflurane: {ach: 0.9, glu: 0.2, gaba: 0.2},
+  gaboxadol:  {ach: 0.1, glu: 0.1, gaba: -1.0},
+  ketamine:   {ach: 0.3, glu: 0.8, gaba: 0.1},
+  custom:     {ach: 0.9, glu: 0.2, gaba: 0.2}};
+const COMPOUND_NOTES = {
+  none: "No inhibition (impact = 1 every class).",
+  ethanol: "General anesthetic: excitatory (ACh) transmission " +
+    "impaired strongly, inhibitory little (Bruno: known, adjustable).",
+  isoflurane: "General anesthetic: excitatory (ACh) transmission " +
+    "impaired strongly, inhibitory little (Bruno: known, adjustable).",
+  gaboxadol: "GABA agonist: GABA impact ENHANCED on all target " +
+    "neurons, ACh near normal — opposite-mechanism control.",
+  ketamine: "Declared assumption (mechanism unsure, Bruno): " +
+    "modelled as glutamate-impact suppression.",
+  custom: "Custom Emax per class (starts from isoflurane values)."};
+function compoundChanged(){
+  const comp = $("inhib_compound").value;
+  const pr = COMPOUND_PRESETS[comp];
+  if (pr && comp !== "custom"){
+    $("inhib_emax_ach").value = pr.ach;
+    $("inhib_emax_glu").value = pr.glu;
+    $("inhib_emax_gaba").value = pr.gaba;
+  }
+  $("inhib-note").textContent = COMPOUND_NOTES[comp] || "";
+  inhibPreview();
+}
+function inhibImpactsJS(){
+  const comp = $("inhib_compound").value;
+  if (comp === "none") return {ach: 1, glu: 1, gaba: 1};
+  const dose = parseFloat($("inhib_dose").value) || 0;
+  const ec50 = parseFloat($("inhib_ec50").value) || 0;
+  const n = parseFloat($("inhib_hill").value) || 2;
+  const hill = dose <= 0 ? 0 : (ec50 <= 0 ? 1 :
+    Math.pow(dose, n) / (Math.pow(ec50, n) + Math.pow(dose, n)));
+  const f = id => Math.max(0.02,
+    1 - (parseFloat($(id).value) || 0) * hill);
+  return {ach: f("inhib_emax_ach"), glu: f("inhib_emax_glu"),
+          gaba: f("inhib_emax_gaba")};
+}
+function inhibPreview(){
+  const im = inhibImpactsJS();
+  $("inhib-preview").textContent = "Impact at full effect: ACh " +
+    im.ach.toFixed(2) + " · Glu " + im.glu.toFixed(2) +
+    " · GABA " + im.gaba.toFixed(2) +
+    " (monoamine release unscaled).";
+}
+function inhibDesc(c){
+  const comp = c.inhib_compound || "none";
+  return comp === "none" ? "" :
+    " · " + comp + " dose " + (c.inhib_dose || 0);
+}
+async function doDoseSweep(){
+  const cfg = readConfig();
+  if (cfg.inhib_compound === "none"){
+    $("run-err").textContent =
+      "Dose sweep needs a compound (not None).";
+    return;
+  }
+  const btn = $("dose-sweep-btn");
+  btn.disabled = true; $("run-err").textContent = "";
+  $("dose-sweep-info").textContent =
+    "running 11 doses (each saved)…";
+  $("dose-body").innerHTML = "<p class='note'>sweep running…</p>";
+  try {
+    const resp = await fetch("/api/dose_sweep", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({config: cfg})});
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || resp.status);
+    renderDoseSweep(data);
+    $("dose-sweep-info").textContent = data.compound +
+      " sweep done; 11 runs saved to history";
+    const hr = await fetch("/api/history");
+    if (hr.ok){ history = await hr.json(); viewing = -1;
+      renderHistory(); }
+    $("dose-panel").scrollIntoView({behavior: "smooth"});
+  } catch (e) {
+    $("dose-body").innerHTML =
+      "<p class='err'>Dose sweep failed: " + e.message + "</p>";
+    $("dose-sweep-info").textContent = "sweep failed";
+  } finally { btn.disabled = false; }
+}
+function renderDoseSweep(data){
+  const pts = data.points;
+  $("dose-body").innerHTML =
+    "<p class='note'><b>" + data.compound + "</b> · EC50 " +
+    data.ec50 + " · Hill " + data.hill + " · onset " + data.onset_ms +
+    " ms, ramp " + data.ramp_ms + " ms · Emax ACh " + data.emax.ach +
+    " / Glu " + data.emax.glu + " / GABA " + data.emax.gaba +
+    ". Each point is a saved history run.</p>" +
+    "<canvas id='dose-canvas' height='220'></canvas>" +
+    "<table><tr><th>dose</th><th>PCI</th><th>density p</th>" +
+    "<th>mean rate (Hz)</th><th>impact ACh/Glu/GABA</th><th>file</th></tr>" +
+    pts.map(pt => "<tr><td>" + pt.dose.toFixed(1) + "</td><td>" +
+      pt.pci.toFixed(3) + "</td><td>" + pt.p.toFixed(4) + "</td><td>" +
+      pt.mean_rate.toFixed(2) + "</td><td>" +
+      pt.impact.acetylcholine.toFixed(2) + " / " +
+      pt.impact.glutamate.toFixed(2) + " / " +
+      pt.impact.gaba.toFixed(2) + "</td><td>" + pt.saved_to +
+      "</td></tr>").join("") + "</table>";
+  const cv = $("dose-canvas"), ctx = cv.getContext("2d");
+  const W = cv.clientWidth || 800, H = 220;
+  cv.width = W; cv.height = H;
+  ctx.fillStyle = "#1E1E1E"; ctx.fillRect(0, 0, W, H);
+  const x0 = 46, x1 = W - 16, y0 = 12, y1 = H - 30;
+  const ymax = Math.max(0.45, ...pts.map(pt => pt.pci)) * 1.1;
+  const X = d => x0 + (x1 - x0) * d;
+  const Y = v => y1 - (y1 - y0) * v / ymax;
+  ctx.strokeStyle = "#3A3A3A"; ctx.fillStyle = "#9A9A9A";
+  ctx.font = "11px sans-serif";
+  for (const d of [0, 0.25, 0.5, 0.75, 1]){
+    ctx.fillText(d.toFixed(2), X(d) - 10, H - 10);
+    ctx.beginPath(); ctx.moveTo(X(d), y0); ctx.lineTo(X(d), y1);
+    ctx.stroke();
+  }
+  for (const v of [0, 0.1, 0.2, 0.3, 0.4]){
+    if (v > ymax) continue;
+    ctx.fillText(v.toFixed(1), 14, Y(v) + 4);
+    ctx.beginPath(); ctx.moveTo(x0, Y(v)); ctx.lineTo(x1, Y(v));
+    ctx.stroke();
+  }
+  ctx.fillText("dose (normalised)", x1 - 110, H - 10);
+  ctx.fillText("PCI", 14, y0 + 2);
+  ctx.strokeStyle = "#C586C0"; ctx.lineWidth = 2; ctx.beginPath();
+  pts.forEach((pt, i) => {
+    if (i === 0) ctx.moveTo(X(pt.dose), Y(pt.pci));
+    else ctx.lineTo(X(pt.dose), Y(pt.pci));
+  });
+  ctx.stroke(); ctx.lineWidth = 1;
+  ctx.fillStyle = "#C586C0";
+  for (const pt of pts){
+    ctx.beginPath();
+    ctx.arc(X(pt.dose), Y(pt.pci), 4, 0, 7); ctx.fill();
+  }
+}
 const MONO_CLASSES = ["dopamine", "serotonin", "octopamine"];
 function pertFamily(type){
   return FAMILIES.find(f => f.family === type) || null;
@@ -1609,7 +1930,16 @@ function readConfig(){
     pert_instance: $("pert_instance").value,
     pert_amp: parseFloat($("pert_amp").value),
     pert_dur: parseFloat($("pert_dur").value),
-    save_traces_csv: $("save_traces_csv").checked
+    save_traces_csv: $("save_traces_csv").checked,
+    inhib_compound: $("inhib_compound").value,
+    inhib_dose: parseFloat($("inhib_dose").value),
+    inhib_ec50: parseFloat($("inhib_ec50").value),
+    inhib_hill: parseFloat($("inhib_hill").value),
+    inhib_onset_ms: parseFloat($("inhib_onset_ms").value),
+    inhib_ramp_ms: parseFloat($("inhib_ramp_ms").value),
+    inhib_emax_ach: parseFloat($("inhib_emax_ach").value),
+    inhib_emax_glu: parseFloat($("inhib_emax_glu").value),
+    inhib_emax_gaba: parseFloat($("inhib_emax_gaba").value)
   };
 }
 function writeConfig(c){
@@ -1637,6 +1967,23 @@ function writeConfig(c){
   }
   $("pert_amp").value = c.pert_amp; $("pert_dur").value = c.pert_dur;
   $("save_traces_csv").checked = !!c.save_traces_csv;
+  // inhibition (legacy configs: compound none)
+  $("inhib_compound").value = c.inhib_compound || "none";
+  $("inhib_dose").value = c.inhib_dose || 0;
+  $("inhib_dose-r").value = c.inhib_dose || 0;
+  $("inhib_ec50").value = (c.inhib_ec50 === undefined ? 0.5 : c.inhib_ec50);
+  $("inhib_hill").value = c.inhib_hill || 2;
+  $("inhib_onset_ms").value = c.inhib_onset_ms || 0;
+  $("inhib_ramp_ms").value = (c.inhib_ramp_ms === undefined ?
+    250 : c.inhib_ramp_ms);
+  if (c.inhib_emax_ach !== undefined){
+    $("inhib_emax_ach").value = c.inhib_emax_ach;
+    $("inhib_emax_glu").value = c.inhib_emax_glu;
+    $("inhib_emax_gaba").value = c.inhib_emax_gaba;
+    $("inhib-note").textContent =
+      COMPOUND_NOTES[$("inhib_compound").value] || "";
+    inhibPreview();
+  } else compoundChanged();
   // channel (legacy configs carry input_mode instead)
   let chName = c.channel;
   if (!chName && c.input_mode)
@@ -1694,7 +2041,8 @@ function renderHistory(){
       " drive " + c.drive + " Δb " + c.delta_b +
       " σ<sub>noise</sub> " + c.noise_sigma + " " +
       (c.channel || c.input_mode || "") + "/" +
-      c.two_patch + " pert " + pertDesc(c) + " · " + h.headline.regime +
+      c.two_patch + " pert " + pertDesc(c) + inhibDesc(c) +
+      " · " + h.headline.regime +
       (fn ? " · " + fn : "") +
       " <button onclick='viewHist(" + i + ")'>view dashboard</button>" +
       " <button onclick='reloadHist(" + i + ")'>load config</button>" +
@@ -1754,6 +2102,7 @@ function renderCombined(){
   const d = COMBINED;
   const sel = d.selection.map(r => "<li>" + r.file + " — γ " + r.gain +
     ", drive " + r.drive + ", Δb " + r.delta_b + ", pert " + r.pert +
+    (r.inhib && r.inhib !== "none" ? ", inhib " + r.inhib : "") +
     (r.channel ? ", channel " + r.channel : "") +
     (r.backfilled ? " (backfilled by re-run)" : "") + "</li>").join("");
   const warn = d.warnings.map(w =>
@@ -1826,7 +2175,10 @@ function runPreset(){
     noise_seed: 1, channel: "hDeltaH bump", bump_centre: 4.5,
     bump_sigma: 1.5,
     two_patch: "off", pert_type: "FB5U", pert_instance: "All",
-    pert_amp: 15, pert_dur: 10, save_traces_csv: false};
+    pert_amp: 15, pert_dur: 10, save_traces_csv: false,
+    inhib_compound: "none", inhib_dose: 0, inhib_ec50: 0.5,
+    inhib_hill: 2, inhib_onset_ms: 0, inhib_ramp_ms: 250,
+    inhib_emax_ach: 0.9, inhib_emax_glu: 0.2, inhib_emax_gaba: 0.2};
   const ep = {pert_type: "FB4Y", pert_amp: 10, pert_dur: 1000,
     delta_b: 0.06};
   const fb4y = suf => META.fb4y.find(n => n.endsWith(suf)) || META.fb4y[0];
@@ -2044,6 +2396,7 @@ async function init(){
   renderChannels("hDeltaH bump");
   renderBrowser();
   renderPertTypes("FB5U");
+  compoundChanged();
   drawStrip(); renderGrids();
   try {
     const hr = await fetch("/api/history");
@@ -2138,7 +2491,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path not in ("/api/run", "/api/combine", "/api/delete",
                              "/api/channels/add",
-                             "/api/channels/delete"):
+                             "/api/channels/delete",
+                             "/api/dose_sweep"):
             self._send(404, json.dumps({"error": "not found: " + self.path}))
             return
         if STATE["error"]:
@@ -2230,6 +2584,37 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 self._send(200, json.dumps(
                     combine_runs(STATE["net"], files)))
+                return
+            if self.path == "/api/dose_sweep":
+                base = raw.get("config", raw) if isinstance(
+                    raw, dict) else {}
+                probe = sanitise_config(base)
+                if probe["inhib_compound"] == "none":
+                    self._send(400, json.dumps(
+                        {"error": "dose sweep needs a compound "
+                                  "(not none)"}))
+                    return
+                points = []
+                for i in range(11):
+                    cfg = sanitise_config(
+                        dict(base, inhib_dose=i / 10.0))
+                    result = execute_run(STATE["net"], cfg, save=True)
+                    points.append(dict(
+                        dose=i / 10.0,
+                        pci=result["headline"]["pci"],
+                        p=result["headline"]["p"],
+                        mean_rate=result["headline"]["mean_rate"],
+                        impact=cfg["inhib_impact"],
+                        saved_to=result["saved_to"]))
+                self._send(200, json.dumps(dict(
+                    compound=probe["inhib_compound"],
+                    ec50=probe["inhib_ec50"], hill=probe["inhib_hill"],
+                    onset_ms=probe["inhib_onset_ms"],
+                    ramp_ms=probe["inhib_ramp_ms"],
+                    emax=dict(ach=probe["inhib_emax_ach"],
+                              glu=probe["inhib_emax_glu"],
+                              gaba=probe["inhib_emax_gaba"]),
+                    points=points)))
                 return
             save = True
             if isinstance(raw, dict) and "config" in raw:
