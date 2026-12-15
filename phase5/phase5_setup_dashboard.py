@@ -156,8 +156,9 @@ DEFAULT_CONFIG = dict(
     bump_centre=4.5,              # column units; 4.5 = between C4 and C5
     bump_sigma=1.5,               # column units
     two_patch="off",              # off | max | sum
-    pert_mode="pulse",            # none | pulse | fb4y_single | fb4y_all
-    pert_neuron=FB4Y_NAMES[0],
+    pert_type="FB5U",             # cell type (parser family) or "none"
+    pert_instance="All",          # "All" or one neuron name of that type
+    pert_neurons=None,            # resolved explicit list (self-describing)
     pert_amp=15.0,                # extra current units (episode v8 used 10)
     pert_dur=10.0,                # ms (episode default 1000)
     save_traces_csv=False,
@@ -562,18 +563,48 @@ def drive_profile(net, cfg):
     return driven, w
 
 
-def pert_indices(net, cfg):
-    mode = cfg["pert_mode"]
-    if mode == "none":
-        return []
+def pert_desc_from_config(cfg):
+    """Human perturbation description, legacy configs included."""
+    if cfg.get("pert_type"):
+        if cfg["pert_type"] == "none":
+            return "none"
+        return f'{cfg["pert_type"]} / {cfg.get("pert_instance", "All")}'
+    mode = cfg.get("pert_mode")
     if mode == "pulse":
-        return [net.li[nm] for nm in net.fb5u]
+        return "FB5U / All (legacy pulse)"
     if mode == "fb4y_single":
-        return [net.li[cfg["pert_neuron"]]] if cfg["pert_neuron"] in net.li \
-            else []
+        return f'FB4Y / {cfg.get("pert_neuron", "?")} (legacy episode)'
     if mode == "fb4y_all":
-        return [net.li[nm] for nm in net.fb4y]
-    return []
+        return "FB4Y / All (legacy episode)"
+    return "none"
+
+
+def resolve_pert_neurons(net, cfg):
+    """Resolved perturbed neuron names for pert_type/pert_instance.
+    Unknown type/instance is a clear error, never a silent no-op."""
+    ptype = cfg.get("pert_type") or "none"
+    if ptype == "none":
+        return []
+    fams = {g["family"]: g["neurons"]
+            for g in dataset_families(net.names)}
+    if ptype not in fams:
+        raise ValueError(
+            f"unknown perturbation cell type {ptype!r} — not a family "
+            f"in the loaded dataset (types: "
+            f"{', '.join(sorted(fams))})")
+    inst = cfg.get("pert_instance") or "All"
+    if inst == "All":
+        return list(fams[ptype])
+    if inst not in fams[ptype]:
+        raise ValueError(
+            f"perturbation instance {inst!r} is not a {ptype} neuron "
+            f"in the loaded dataset ({ptype}: "
+            f"{', '.join(fams[ptype])})")
+    return [inst]
+
+
+def pert_indices(net, cfg):
+    return [net.li[nm] for nm in resolve_pert_neurons(net, cfg)]
 
 
 # --------------------------------------------------------------------- PCI
@@ -782,10 +813,30 @@ def sanitise_config(raw):
                                 max(0.1, cfg["bump_sigma"]))
     if cfg["two_patch"] not in ("off", "max", "sum"):
         cfg["two_patch"] = "off"
-    if cfg["pert_mode"] not in ("none", "pulse", "fb4y_single", "fb4y_all"):
-        cfg["pert_mode"] = "pulse"
-    if cfg["pert_neuron"] not in FB4Y_NAMES:
-        cfg["pert_neuron"] = FB4Y_NAMES[0]
+    # perturbation: legacy configs (pert_mode/pert_neuron) map to
+    # pert_type/pert_instance; explicit new fields win.
+    if isinstance(raw, dict) and "pert_type" not in raw \
+            and raw.get("pert_mode") in ("none", "pulse",
+                                         "fb4y_single", "fb4y_all"):
+        cfg["pert_type"], cfg["pert_instance"] = {
+            "none": ("none", "All"),
+            "pulse": ("FB5U", "All"),
+            "fb4y_single": ("FB4Y", raw.get("pert_neuron")
+                            or FB4Y_NAMES[0]),
+            "fb4y_all": ("FB4Y", "All"),
+        }[raw["pert_mode"]]
+    if not isinstance(cfg["pert_type"], str) or not cfg["pert_type"]:
+        cfg["pert_type"] = "none"
+    if not isinstance(cfg["pert_instance"], str) \
+            or not cfg["pert_instance"]:
+        cfg["pert_instance"] = "All"
+    cfg.pop("pert_mode", None)
+    cfg.pop("pert_neuron", None)
+    # validate + resolve against the loaded dataset when available
+    # (execute_run re-validates; unknown type/instance = clear error)
+    net = STATE.get("net")
+    cfg["pert_neurons"] = (resolve_pert_neurons(net, cfg)
+                           if net is not None else None)
     cfg["save_traces_csv"] = bool(cfg["save_traces_csv"])
     return cfg
 
@@ -999,12 +1050,13 @@ def combine_runs(net, files):
         scope = ("no pair was active enough to rank in the selected "
                  "runs — the comparison is empty, not negative")
     drives = sorted({r["config"]["drive"] for r in recs})
-    pert_modes = sorted({r["config"]["pert_mode"] for r in recs})
+    pert_modes = sorted({pert_desc_from_config(r["config"])
+                         for r in recs})
     return dict(
         selection=[dict(file=r["saved_to"], gain=r["config"]["gain"],
                         drive=r["config"]["drive"],
                         delta_b=r["config"]["delta_b"],
-                        pert_mode=r["config"]["pert_mode"],
+                        pert=pert_desc_from_config(r["config"]),
                         channel=r["config"].get(
                             "channel", r["config"].get("input_mode")),
                         backfilled=bool(r.get("backfilled")))
@@ -1138,16 +1190,11 @@ PAGE = r"""<!DOCTYPE html>
   be entered.</p></div>
  </div>
  <h2>Perturbation (starts 2000 ms, fixed)</h2>
- <div class="ctl">
-  <label><input type="radio" name="pert_mode" value="none"> None</label>
-  <label><input type="radio" name="pert_mode" value="pulse" checked>
-   FB5U pulse (v8 default)</label>
-  <label><input type="radio" name="pert_mode" value="fb4y_single">
-   FB4Y episode, single instance</label>
-  <label><input type="radio" name="pert_mode" value="fb4y_all">
-   All 4 FB4Y combined</label></div>
- <div class="ctl"><label>FB4Y instance (single mode)</label>
-  <select id="pert_neuron"></select></div>
+ <div class="ctl"><label>Cell type (families in the loaded dataset)</label>
+  <select id="pert_type" onchange="pertTypeChanged(true)"></select></div>
+ <div class="ctl"><label>Instance</label>
+  <select id="pert_instance" onchange="pertMechanism()"></select>
+  <p class="note" id="pert-mechanism"></p></div>
  <div class="ctl"><label>Amplitude (extra current units)</label>
   <input type="number" id="pert_amp" value="15" step="1"></div>
  <div class="ctl"><label>Duration (ms; window 2000 -&gt; 2000+duration)</label>
@@ -1352,12 +1399,78 @@ function bindPair(r, n){
   $(n).addEventListener("input", () => { $(r).value = $(n).value; });
 }
 bindPair("gain-r","gain"); bindPair("drive-r","drive");
-document.querySelectorAll("input[name=pert_mode]").forEach(r =>
-  r.addEventListener("change", () => {
-    if (r.value === "pulse"){ $("pert_amp").value = 15; $("pert_dur").value = 10; }
-    if (r.value === "fb4y_single" || r.value === "fb4y_all"){
-      $("pert_amp").value = 10; $("pert_dur").value = 1000; }
-  }));
+const MONO_CLASSES = ["dopamine", "serotonin", "octopamine"];
+function pertFamily(type){
+  return FAMILIES.find(f => f.family === type) || null;
+}
+function pertClasses(type){
+  const fam = pertFamily(type);
+  if (!fam) return [];
+  return [...new Set(fam.neurons.map(nm => META.classes[nm]))].sort();
+}
+function pertMechanism(){
+  const type = $("pert_type").value;
+  const el = $("pert-mechanism");
+  if (type === "none"){ el.textContent = "No perturbation."; return; }
+  const cls = pertClasses(type);
+  const mono = cls.filter(c => MONO_CLASSES.includes(c));
+  const fast = cls.filter(c => !MONO_CLASSES.includes(c));
+  let txt = type + " transmitter class: " + cls.join(", ") + ". ";
+  if (mono.length && !fast.length)
+    txt += "Monoamine: spikes raise tone m(t) in partners, " +
+      "Δb modulates b (episode defaults +10, 1000 ms).";
+  else if (fast.length && !mono.length)
+    txt += "Fast transmitter: direct current injection, signed " +
+      "synaptic output; Δb acts only via recruited monoamine " +
+      "neurons (pulse defaults +15, 10 ms).";
+  else
+    txt += "Mixed classes (" + mono.join("/") + " monoamine, " +
+      fast.join("/") + " fast): monoamine instances act via tone " +
+      "-> Δb, fast instances via signed synaptic output.";
+  el.textContent = txt;
+}
+function renderPertTypes(keep){
+  const sel = $("pert_type");
+  const cur = keep || sel.value || "FB5U";
+  sel.innerHTML = "<option value='none'>None</option>" +
+    FAMILIES.map(f => "<option value='" +
+      f.family.replace(/'/g, "&#39;") + "'>" + f.family + " (" +
+      f.neurons.length + ")</option>").join("");
+  sel.value = (cur === "none" || pertFamily(cur)) ? cur : "FB5U";
+  pertTypeChanged(false);
+}
+function pertTypeChanged(manual){
+  const type = $("pert_type").value;
+  const fam = pertFamily(type);
+  const inst = $("pert_instance");
+  const prev = inst.value;
+  if (!fam){
+    inst.innerHTML = "<option>All</option>";
+    inst.disabled = true;
+  } else {
+    inst.disabled = false;
+    inst.innerHTML = "<option>All</option>" + fam.neurons.map(nm =>
+      "<option>" + nm + "</option>").join("");
+    if ([...inst.options].some(o => o.value === prev)) inst.value = prev;
+  }
+  if (manual && fam){
+    // mechanism defaults, as the old radio buttons set them
+    const monoOnly = pertClasses(type).every(
+      c => MONO_CLASSES.includes(c));
+    if (monoOnly){ $("pert_amp").value = 10; $("pert_dur").value = 1000; }
+    else { $("pert_amp").value = 15; $("pert_dur").value = 10; }
+  }
+  pertMechanism();
+}
+function pertDesc(c){
+  if (c.pert_type)
+    return c.pert_type === "none" ? "none" :
+      c.pert_type + " / " + (c.pert_instance || "All");
+  if (c.pert_mode === "pulse") return "FB5U / All";
+  if (c.pert_mode === "fb4y_single") return "FB4Y / " + c.pert_neuron;
+  if (c.pert_mode === "fb4y_all") return "FB4Y / All";
+  return "none";
+}
 
 function channelByName(name){
   return CHANNELS.find(c => c.name === name) || null;
@@ -1492,7 +1605,8 @@ function readConfig(){
     bump_centre: parseFloat($("bump_centre").value),
     bump_sigma: parseFloat($("bump_sigma").value),
     two_patch: radio("two_patch"),
-    pert_mode: radio("pert_mode"), pert_neuron: $("pert_neuron").value,
+    pert_type: $("pert_type").value,
+    pert_instance: $("pert_instance").value,
     pert_amp: parseFloat($("pert_amp").value),
     pert_dur: parseFloat($("pert_dur").value),
     save_traces_csv: $("save_traces_csv").checked
@@ -1504,7 +1618,23 @@ function writeConfig(c){
   $("delta_b").value = c.delta_b;
   $("noise_sigma").value = c.noise_sigma; $("noise_seed").value = c.noise_seed;
   $("bump_centre").value = c.bump_centre; $("bump_sigma").value = c.bump_sigma;
-  $("pert_neuron").value = c.pert_neuron;
+  // perturbation (legacy configs carry pert_mode/pert_neuron)
+  let pType = c.pert_type, pInst = c.pert_instance;
+  if (!pType && c.pert_mode){
+    if (c.pert_mode === "pulse"){ pType = "FB5U"; pInst = "All"; }
+    else if (c.pert_mode === "fb4y_single"){
+      pType = "FB4Y"; pInst = c.pert_neuron; }
+    else if (c.pert_mode === "fb4y_all"){ pType = "FB4Y"; pInst = "All"; }
+    else { pType = "none"; pInst = "All"; }
+  }
+  if (pType && (pType === "none" || pertFamily(pType))){
+    $("pert_type").value = pType;
+    pertTypeChanged(false);
+    if (pInst && [...$("pert_instance").options]
+        .some(o => o.value === pInst))
+      $("pert_instance").value = pInst;
+    pertMechanism();
+  }
   $("pert_amp").value = c.pert_amp; $("pert_dur").value = c.pert_dur;
   $("save_traces_csv").checked = !!c.save_traces_csv;
   // channel (legacy configs carry input_mode instead)
@@ -1525,7 +1655,7 @@ function writeConfig(c){
   }
   if (chName) $("channel").value = chName;
   channelChanged();
-  for (const name of ["two_patch","pert_mode"])
+  for (const name of ["two_patch"])
     document.querySelectorAll("input[name="+name+"]").forEach(r =>
       r.checked = (r.value === c[name]));
 }
@@ -1564,7 +1694,7 @@ function renderHistory(){
       " drive " + c.drive + " Δb " + c.delta_b +
       " σ<sub>noise</sub> " + c.noise_sigma + " " +
       (c.channel || c.input_mode || "") + "/" +
-      c.two_patch + " " + c.pert_mode + " · " + h.headline.regime +
+      c.two_patch + " pert " + pertDesc(c) + " · " + h.headline.regime +
       (fn ? " · " + fn : "") +
       " <button onclick='viewHist(" + i + ")'>view dashboard</button>" +
       " <button onclick='reloadHist(" + i + ")'>load config</button>" +
@@ -1623,7 +1753,7 @@ function fmtN(v, nd){ return v === null || v === undefined ? "—" :
 function renderCombined(){
   const d = COMBINED;
   const sel = d.selection.map(r => "<li>" + r.file + " — γ " + r.gain +
-    ", drive " + r.drive + ", Δb " + r.delta_b + ", " + r.pert_mode +
+    ", drive " + r.drive + ", Δb " + r.delta_b + ", pert " + r.pert +
     (r.channel ? ", channel " + r.channel : "") +
     (r.backfilled ? " (backfilled by re-run)" : "") + "</li>").join("");
   const warn = d.warnings.map(w =>
@@ -1695,20 +1825,20 @@ function runPreset(){
   const base = {gain: 20, drive: 10, delta_b: 0, noise_sigma: 0,
     noise_seed: 1, channel: "hDeltaH bump", bump_centre: 4.5,
     bump_sigma: 1.5,
-    two_patch: "off", pert_mode: "pulse", pert_neuron: META.fb4y[0],
+    two_patch: "off", pert_type: "FB5U", pert_instance: "All",
     pert_amp: 15, pert_dur: 10, save_traces_csv: false};
-  const ep = {pert_mode: "fb4y_single", pert_amp: 10, pert_dur: 1000,
+  const ep = {pert_type: "FB4Y", pert_amp: 10, pert_dur: 1000,
     delta_b: 0.06};
   const fb4y = suf => META.fb4y.find(n => n.endsWith(suf)) || META.fb4y[0];
   const P = {
     anchor: {...base, drive: 16},
     drive2: {...base, drive: 2},
-    ep_L1: {...base, ...ep, pert_neuron: fb4y("L_1")},
-    ep_L2: {...base, ...ep, pert_neuron: fb4y("L_2")},
-    ep_R1: {...base, ...ep, pert_neuron: fb4y("R_1")},
-    ep_R2: {...base, ...ep, pert_neuron: fb4y("R_2")},
-    ep_all: {...base, ...ep, pert_mode: "fb4y_all"},
-    ep_all0: {...base, ...ep, pert_mode: "fb4y_all", delta_b: 0},
+    ep_L1: {...base, ...ep, pert_instance: fb4y("L_1")},
+    ep_L2: {...base, ...ep, pert_instance: fb4y("L_2")},
+    ep_R1: {...base, ...ep, pert_instance: fb4y("R_1")},
+    ep_R2: {...base, ...ep, pert_instance: fb4y("R_2")},
+    ep_all: {...base, ...ep, pert_instance: "All"},
+    ep_all0: {...base, ...ep, pert_instance: "All", delta_b: 0},
   };
   writeConfig(P[v]);
   doRun();
@@ -1894,8 +2024,6 @@ async function init(){
     META.data_files.join(" + ") +
     (META.assumed.length ? "; assumed-glutamate: " +
       META.assumed.join(", ") : "");
-  $("pert_neuron").innerHTML = META.fb4y.map(n =>
-    "<option>" + n + "</option>").join("");
   const groups = {};
   META.names.forEach((nm, i) => {
     (groups[META.classes[nm]] = groups[META.classes[nm]] || []).push(i);
@@ -1915,6 +2043,7 @@ async function init(){
   FAMILIES = META.families || [];
   renderChannels("hDeltaH bump");
   renderBrowser();
+  renderPertTypes("FB5U");
   drawStrip(); renderGrids();
   try {
     const hr = await fetch("/api/history");
