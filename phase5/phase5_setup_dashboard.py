@@ -152,6 +152,7 @@ DEFAULT_CONFIG = dict(
     channel="hDeltaH bump",       # input channel name ("none" = no input)
     channel_profile="bump",       # bump | flat | none (from the channel)
     channel_neurons=None,         # resolved explicit list (self-describing)
+    channel_coordinate=None,      # bump coordinate metadata (from channel)
     bump_centre=4.5,              # column units; 4.5 = between C4 and C5
     bump_sigma=1.5,               # column units
     two_patch="off",              # off | max | sum
@@ -316,6 +317,63 @@ SEED_CHANNELS = [("hDeltaH bump", "hDeltaH", "bump"),
                  ("FB4Y flat", "FB4Y", "flat")]
 
 
+def infer_coordinate(neurons, profile, name=""):
+    """Bump coordinate metadata for a channel (Saul, 2026-12-14:
+    wrong bump values impossible by design — the channel declares
+    its coordinate type, per-neuron positions and valid range, and
+    the UI/server clamp centre/sigma to that range).
+    Flat channels: type none, no bump controls. Bump channels:
+    _C<n>_ column tags (FB/hDelta/vDelta pattern, 8 or 9 columns)
+    give linear positions; otherwise list order 1..N, flagged
+    list-order-assumed (geometry assumed, editable in the file)."""
+    if profile != "bump":
+        return dict(type="none", positions={}, range=None,
+                    unit=None, positions_source="declared")
+    tags = [re.search(r"_C(\d+)_", nm) for nm in neurons]
+    if neurons and all(tags):
+        pos = {nm: int(m.group(1)) for nm, m in zip(neurons, tags)}
+        return dict(type="linear", positions=pos,
+                    range=[min(pos.values()), max(pos.values())],
+                    unit="columns",
+                    positions_source=("declared" if name == "hDeltaH bump"
+                                      else "parser-guess"))
+    pos = {nm: i + 1 for i, nm in enumerate(neurons)}
+    return dict(type="linear", positions=pos,
+                range=[1, max(1, len(neurons))], unit="columns",
+                positions_source="list-order-assumed")
+
+
+def valid_coordinate(coord, neurons, profile):
+    """Sanitise a coordinate block from file/API; None if unusable."""
+    if not isinstance(coord, dict):
+        return None
+    if profile != "bump":
+        return dict(type="none", positions={}, range=None,
+                    unit=None, positions_source="declared")
+    if coord.get("type") not in ("linear", "circular"):
+        return None
+    pos = coord.get("positions")
+    if not isinstance(pos, dict) or not all(
+            nm in pos and isinstance(pos[nm], (int, float))
+            for nm in neurons):
+        return None
+    rng = coord.get("range")
+    if coord["type"] == "circular":
+        rng = [0, 360]
+    elif not (isinstance(rng, list) and len(rng) == 2
+              and all(isinstance(x, (int, float)) for x in rng)
+              and rng[0] <= rng[1]):
+        vals = [pos[nm] for nm in neurons]
+        rng = [min(vals), max(vals)]
+    return dict(type=coord["type"],
+                positions={nm: float(pos[nm]) for nm in neurons},
+                range=[float(rng[0]), float(rng[1])],
+                unit=coord.get("unit") or
+                ("degrees" if coord["type"] == "circular" else "columns"),
+                positions_source=coord.get("positions_source")
+                or "declared")
+
+
 def seed_channels(names):
     fams = {g["family"]: g for g in dataset_families(names)}
     today = time.strftime("%Y-%m-%d")
@@ -324,6 +382,8 @@ def seed_channels(names):
         g = fams.get(fam, dict(rule="seed", neurons=[]))
         out.append(dict(name=cname, neurons=list(g["neurons"]),
                         profile=profile,
+                        coordinate=infer_coordinate(g["neurons"],
+                                                    profile, cname),
                         generated_by=f"seed (parser rule {g['rule']})",
                         added=today,
                         note="seeded channel; explicit list resolved "
@@ -350,6 +410,21 @@ def load_channels(net):
     if exists:
         with open(path) as f:
             channels = json.load(f).get("channels", [])
+        # legacy channels without coordinate metadata: infer and
+        # rewrite the file so the metadata is explicit from now on
+        changed = False
+        for ch in channels:
+            coord = valid_coordinate(ch.get("coordinate"),
+                                     ch.get("neurons", []),
+                                     ch.get("profile"))
+            if coord is None:
+                coord = infer_coordinate(ch.get("neurons", []),
+                                         ch.get("profile"),
+                                         ch.get("name", ""))
+                changed = True
+            ch["coordinate"] = coord
+        if changed:
+            save_channels(path, channels)
     else:
         channels = seed_channels(net.names)
         save_channels(path, channels)
@@ -370,6 +445,11 @@ def annotate_channels(net, channels):
 def save_channels(path, channels):
     clean = [dict(name=ch["name"], neurons=list(ch["neurons"]),
                   profile=ch["profile"],
+                  coordinate=valid_coordinate(ch.get("coordinate"),
+                                              ch["neurons"],
+                                              ch["profile"])
+                  or infer_coordinate(ch["neurons"], ch["profile"],
+                                      ch["name"]),
                   generated_by=ch.get("generated_by", "manual"),
                   added=ch.get("added", time.strftime("%Y-%m-%d")),
                   note=ch.get("note", ""))
@@ -454,16 +534,19 @@ def drive_profile(net, cfg):
     if cfg["channel_profile"] == "flat":
         return driven, np.ones(len(names))
     centre, sigma = cfg["bump_centre"], max(cfg["bump_sigma"], 0.05)
-    col_tags = [re.search(r"_C(\d+)_", nm) for nm in names]
-    if all(col_tags):
-        cols = [int(m.group(1)) for m in col_tags]
-    else:
-        cols = list(range(1, len(names) + 1))
+    coord = valid_coordinate(cfg.get("channel_coordinate"), names,
+                             "bump") or infer_coordinate(
+                                 names, "bump", cfg.get("channel", ""))
+    cols = [coord["positions"][nm] for nm in names]
+    circular = coord["type"] == "circular"
 
     def gauss(x):
-        return math.exp(-((x - centre) ** 2) / (2.0 * sigma ** 2))
+        d = abs(x - centre)
+        if circular:  # wrapped Gaussian on the ring (PEN/PEG, EB)
+            d = min(d, 360.0 - d)
+        return math.exp(-(d ** 2) / (2.0 * sigma ** 2))
 
-    if cfg["two_patch"] == "off" or not all(
+    if cfg["two_patch"] == "off" or circular or not all(
             c in PATCH_POSITIONS for c in cols):
         w = np.array([gauss(c) for c in cols])
     else:
@@ -633,8 +716,8 @@ def sanitise_config(raw):
     num("drive", 0.0, 60.0)
     num("delta_b", -0.5, 0.5)
     num("noise_sigma", 0.0, 50.0)
-    num("bump_centre", -2.0, 11.0)
-    num("bump_sigma", 0.1, 10.0)
+    num("bump_centre", -360.0, 720.0)  # clamped to channel range below
+    num("bump_sigma", 0.1, 360.0)
     num("pert_amp", -100.0, 200.0)
     num("pert_dur", 0.5, 1000.0)
     try:
@@ -674,6 +757,29 @@ def sanitise_config(raw):
                 f"unknown input channel {cfg['channel']!r} — not in "
                 f"input_channels.json and no explicit neuron list "
                 f"in the config")
+    # bump coordinate: from config if carried, else the channel
+    # definition, else inferred; centre/sigma clamped to the
+    # channel's declared range (never silently off-array)
+    coord = valid_coordinate(cfg.get("channel_coordinate"),
+                             cfg["channel_neurons"] or [],
+                             cfg["channel_profile"])
+    if coord is None and cfg["channel_profile"] == "bump":
+        for ch in STATE.get("channels", []):
+            if ch["name"] == cfg["channel"]:
+                coord = valid_coordinate(ch.get("coordinate"),
+                                         cfg["channel_neurons"],
+                                         "bump")
+                break
+    if coord is None:
+        coord = infer_coordinate(cfg["channel_neurons"] or [],
+                                 cfg["channel_profile"],
+                                 cfg["channel"])
+    cfg["channel_coordinate"] = coord
+    if coord["type"] in ("linear", "circular") and coord["range"]:
+        lo, hi = coord["range"]
+        cfg["bump_centre"] = min(hi, max(lo, cfg["bump_centre"]))
+        cfg["bump_sigma"] = min(max(hi - lo, 0.1),
+                                max(0.1, cfg["bump_sigma"]))
     if cfg["two_patch"] not in ("off", "max", "sum"):
         cfg["two_patch"] = "off"
     if cfg["pert_mode"] not in ("none", "pulse", "fb4y_single", "fb4y_all"):
@@ -1002,15 +1108,20 @@ PAGE = r"""<!DOCTYPE html>
   <summary><b>Dataset browser</b> (read-only discovery; parser rules
   group names into families — adding a channel resolves the explicit
   list once and writes it to input_channels.json)</summary>
-  <p class="note">Bump profile weights by column tag when present,
-  else by list order. If a generated list looks wrong: delete the
+  <p class="note">Bump profile: column tags (_C&lt;n&gt;_) give
+  linear positions (parser-guess); otherwise list order 1..N
+  (list-order-assumed geometry, editable in input_channels.json).
+  If a generated list looks wrong: delete the
   channel, fix that family's parser rule in the script, re-add.</p>
   <div id="browser"></div>
  </details></div>
- <div class="ctl"><label>Bump centre (column units; 4.5 = between C4 and C5)</label>
-  <input type="number" id="bump_centre" value="4.5" step="0.25"></div>
- <div class="ctl"><label>Bump width σ (column units)</label>
-  <input type="number" id="bump_sigma" value="1.5" step="0.25" min="0.1"></div>
+ <div id="bump-controls">
+ <div class="ctl"><label id="bump-centre-label">Bump centre</label>
+  <input type="number" id="bump_centre" value="4.5" step="0.25" min="1" max="8"
+   onchange="clampBump()"></div>
+ <div class="ctl"><label id="bump-sigma-label">Bump width σ</label>
+  <input type="number" id="bump_sigma" value="1.5" step="0.25" min="0.1" max="7"
+   onchange="clampBump()"></div>
  <div class="ctl"><label>Two-patch bump (patch positions approximate/declared,
   editable as PATCH_POSITIONS in the script)</label>
   <label><input type="radio" name="two_patch" value="off" checked>
@@ -1022,7 +1133,10 @@ PAGE = r"""<!DOCTYPE html>
   <p class="note">Bump centre/width and two-patch apply when the
   channel profile is bump (two-patch only for hDeltaH columns).
   Weights peak-normalised in every bump variant
-  (drive = peak current, as v8).</p></div>
+  (drive = peak current, as v8). Centre/width are clamped to the
+  channel's declared coordinate range — off-array values cannot
+  be entered.</p></div>
+ </div>
  <h2>Perturbation (starts 2000 ms, fixed)</h2>
  <div class="ctl">
   <label><input type="radio" name="pert_mode" value="none"> None</label>
@@ -1263,14 +1377,44 @@ function renderChannels(keep){
     (channelByName("hDeltaH bump") ? "hDeltaH bump" : "none");
   channelChanged();
 }
+function clampBump(){
+  const c = channelByName($("channel").value);
+  const coord = c && c.coordinate;
+  if (!coord || !coord.range) return;
+  const lo = coord.range[0], hi = coord.range[1];
+  const ctr = $("bump_centre"), sig = $("bump_sigma");
+  ctr.value = Math.min(hi, Math.max(lo, parseFloat(ctr.value) || lo));
+  sig.value = Math.min(Math.max(hi - lo, 0.1),
+                       Math.max(0.1, parseFloat(sig.value) || 0.1));
+}
 function channelChanged(){
   const name = $("channel").value;
   if (name === "none"){
     $("channel-info").textContent = "No tonic input.";
+    $("bump-controls").style.display = "none";
     return;
   }
   const c = channelByName(name);
-  if (!c){ $("channel-info").textContent = ""; return; }
+  if (!c){ $("channel-info").textContent = "";
+    $("bump-controls").style.display = "none"; return; }
+  const coord = c.coordinate || {type: "none"};
+  const showBump = c.profile === "bump" && coord.type !== "none";
+  $("bump-controls").style.display = showBump ? "" : "none";
+  if (showBump && coord.range){
+    const lo = coord.range[0], hi = coord.range[1];
+    const ctr = $("bump_centre"), sig = $("bump_sigma");
+    ctr.min = lo; ctr.max = hi;
+    ctr.step = coord.type === "circular" ? 5 : 0.25;
+    sig.min = 0.1; sig.max = Math.max(hi - lo, 0.1);
+    sig.step = coord.type === "circular" ? 5 : 0.25;
+    $("bump-centre-label").textContent = "Bump centre (" + coord.unit +
+      "; valid " + lo + " -> " + hi +
+      (name === "hDeltaH bump" ? "; 4.5 = between C4 and C5" : "") +
+      "; positions: " + coord.positions_source + ")";
+    $("bump-sigma-label").textContent = "Bump width σ (" + coord.unit +
+      "; valid 0.1 -> " + Math.max(hi - lo, 0.1) + ")";
+    clampBump();
+  }
   $("channel-info").textContent = c.neurons.length + " neurons, " +
     c.profile + " profile; generated by " + c.generated_by +
     (c.added ? ", added " + c.added : "") +
@@ -1343,6 +1487,8 @@ function readConfig(){
       (channelByName($("channel").value) || {}).profile,
     channel_neurons: $("channel").value === "none" ? [] :
       ((channelByName($("channel").value) || {}).neurons || null),
+    channel_coordinate: $("channel").value === "none" ? null :
+      ((channelByName($("channel").value) || {}).coordinate || null),
     bump_centre: parseFloat($("bump_centre").value),
     bump_sigma: parseFloat($("bump_sigma").value),
     two_patch: radio("two_patch"),
@@ -1372,6 +1518,7 @@ function writeConfig(c){
     // the dropdown from the run's resolved list (viewable/re-runnable)
     CHANNELS.push({name: chName, neurons: c.channel_neurons,
       profile: c.channel_profile || "flat",
+      coordinate: c.channel_coordinate || null,
       generated_by: "saved run config", added: "", note: "",
       missing: [], disabled: false});
     renderChannels(chName);
@@ -1909,6 +2056,9 @@ class Handler(BaseHTTPRequestHandler):
                         return
                     channels.append(dict(
                         name=name, neurons=neurons, profile=profile,
+                        coordinate=valid_coordinate(
+                            raw.get("coordinate"), neurons, profile)
+                        or infer_coordinate(neurons, profile, name),
                         generated_by=raw.get("generated_by", "manual"),
                         added=time.strftime("%Y-%m-%d"),
                         note=raw.get("note", "")))

@@ -13,6 +13,25 @@
     "hDeltaH_14_C8_1"
    ],
    "profile": "bump",
+   "coordinate": {
+    "type": "linear",
+    "positions": {
+     "hDeltaH_01_C1_1": 1.0,
+     "hDeltaH_03_C2_1": 2.0,
+     "hDeltaH_04_C3_1": 3.0,
+     "hDeltaH_07_C4_1": 4.0,
+     "hDeltaH_08_C5_1": 5.0,
+     "hDeltaH_11_C6_1": 6.0,
+     "hDeltaH_12_C7_1": 7.0,
+     "hDeltaH_14_C8_1": 8.0
+    },
+    "range": [
+     1.0,
+     8.0
+    ],
+    "unit": "columns",
+    "positions_source": "declared"
+   },
    "generated_by": "seed (parser rule hDelta)",
    "added": "2026-12-14",
    "note": "seeded channel; explicit list resolved from the 417-neuron prepost3 dataset"
@@ -30,6 +49,13 @@
     "hDeltaH_14_C8_1"
    ],
    "profile": "flat",
+   "coordinate": {
+    "type": "none",
+    "positions": {},
+    "range": null,
+    "unit": null,
+    "positions_source": "declared"
+   },
    "generated_by": "seed (parser rule hDelta)",
    "added": "2026-12-14",
    "note": "seeded channel; explicit list resolved from the 417-neuron prepost3 dataset"
@@ -51,6 +77,13 @@
     "hDeltaA_14_C12_1"
    ],
    "profile": "flat",
+   "coordinate": {
+    "type": "none",
+    "positions": {},
+    "range": null,
+    "unit": null,
+    "positions_source": "declared"
+   },
    "generated_by": "seed (parser rule hDelta)",
    "added": "2026-12-14",
    "note": "seeded channel; explicit list resolved from the 417-neuron prepost3 dataset"
@@ -78,6 +111,13 @@
     "hDeltaI_14_C12_1"
    ],
    "profile": "flat",
+   "coordinate": {
+    "type": "none",
+    "positions": {},
+    "range": null,
+    "unit": null,
+    "positions_source": "declared"
+   },
    "generated_by": "seed (parser rule hDelta)",
    "added": "2026-12-14",
    "note": "seeded channel; explicit list resolved from the 417-neuron prepost3 dataset"
@@ -132,6 +172,13 @@
     "PFR_b(PB11b)_R7_C2_1"
    ],
    "profile": "flat",
+   "coordinate": {
+    "type": "none",
+    "positions": {},
+    "range": null,
+    "unit": null,
+    "positions_source": "declared"
+   },
    "generated_by": "seed (parser rule PFR)",
    "added": "2026-12-14",
    "note": "seeded channel; explicit list resolved from the 417-neuron prepost3 dataset"
@@ -145,6 +192,13 @@
     "FB4Y(EB/NO1)_R_2"
    ],
    "profile": "flat",
+   "coordinate": {
+    "type": "none",
+    "positions": {},
+    "range": null,
+    "unit": null,
+    "positions_source": "declared"
+   },
    "generated_by": "seed (parser rule FB)",
    "added": "2026-12-14",
    "note": "seeded channel; explicit list resolved from the 417-neuron prepost3 dataset"
