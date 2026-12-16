@@ -1571,12 +1571,27 @@ PAGE = r"""<!DOCTYPE html>
  </div>
  <div class="panel"><h2 style="margin-top:2px">Voltage traces + spike raster</h2>
   <div>
-   <button onclick="selActive()">active neurons</button>
+   <button id="active-btn" onclick="selActive()">active neurons
+    (≥1 Hz)</button>
    <button onclick="addRel('down')">+ downstream</button>
    <button onclick="addRel('up')">+ upstream</button>
    <button onclick="selAll()">all</button>
    <button onclick="selNone()">none</button>
+   <label title="Display only — not saved in the run config">
+    Minimum display rate (Hz)
+    <input type="number" id="min-rate" value="1" min="0" step="0.5"
+     style="width:64px" oninput="applyDisplaySet()"></label>
+   <label title="Display only — not saved in the run config">
+    Display set
+    <select id="display-set" onchange="applyDisplaySet()">
+     <option value="above" selected>At/above minimum</option>
+     <option value="below">Below minimum</option>
+     <option value="nil">Nil (0 Hz only)</option>
+    </select></label>
    <span class="note" id="sel-info"></span>
+   <div class="note">Minimum rate and display set are display
+   controls only — they persist across runs in this session and
+   are not saved in the run config.</div>
   </div>
   <canvas id="chart" height="340"></canvas>
   <canvas id="raster" height="190"></canvas>
@@ -2477,9 +2492,9 @@ function renderResults(){
       "<tr><td>" + f.family + "</td><td>" + f.n + "</td><td>" +
       f.mean_rate.toFixed(2) + "</td></tr>").join("") + "</table>";
   // default selection (Saul 2026-12-15, "let the neurons tell us
-  // what to display"): driven + perturbed always, plus every
-  // neuron with measurable activation (whole-run rate >= 1 Hz,
-  // the coherence gate), capped at 48 total by highest rate.
+  // what to display"): driven + perturbed always, plus neurons
+  // in the current display set relative to the user-set minimum
+  // display rate (default 1 Hz, whole-run), capped at 48 total.
   selected = defaultSelection();
   syncCheckboxes(); drawAll(); drawStrip();
 }
@@ -2525,38 +2540,111 @@ function forcedIndices(){
   }
   return out;
 }
-function activeIndices(){
-  // measurable activation: whole-run rate >= 1 Hz (coherence gate);
-  // fall back to baseline rates for any legacy result lacking them
+function displayBar(){
+  // user-set minimum display rate (Hz); display only, persists
+  // in session, never saved in run config. Clamped at 0.
+  const el = $("min-rate");
+  let bar = el ? parseFloat(el.value) : 1.0;
+  if (!isFinite(bar)) bar = 1.0;
+  if (bar < 0){ bar = 0; if (el) el.value = "0"; }
+  return bar;
+}
+function fmtBar(bar){
+  return (Math.round(bar * 100) / 100).toString();
+}
+function rateList(){
   if (!RUN) return [];
-  const rates = RUN.rates_whole || RUN.rates || [];
-  return rates.map((r, i) => [r, i]).filter(([r]) => r >= 1.0)
+  return RUN.rates_whole || RUN.rates || [];
+}
+function activeIndices(bar){
+  // measurable activation at/above the display bar (whole-run);
+  // fall back to baseline rates for legacy results lacking them
+  if (bar === undefined) bar = displayBar();
+  return rateList().map((r, i) => [r, i]).filter(([r]) => r >= bar)
     .sort((a, b) => b[0] - a[0]).map(([, i]) => i);
 }
-function defaultSelection(){
-  const forced = forcedIndices();
-  const active = activeIndices();
+function cappedSelection(candidates, forced){
   const sel = new Set(forced);
-  for (const i of active){
+  for (const i of candidates){
     if (sel.size >= 48 && !forced.has(i)) break;
     sel.add(i);
   }
+  return sel;
+}
+function displaySetSelection(){
+  // Current display set relative to the bar. Driven/perturbed
+  // are always included, so sets overlap on those neurons.
+  const bar = displayBar();
+  const modeEl = $("display-set");
+  const mode = modeEl ? modeEl.value : "above";
+  const forced = forcedIndices();
+  const rates = rateList();
+  const btn = $("active-btn");
+  if (btn) btn.textContent =
+    "active neurons (\u2265" + fmtBar(bar) + " Hz)";
+  if (mode === "below"){
+    if (bar <= 0){
+      selNote = "no neurons below 0 Hz; showing driven/perturbed " +
+        "only (" + forced.size + ")";
+      return new Set(forced);
+    }
+    const below = rates.map((r, i) => [r, i])
+      .filter(([r]) => r > 0 && r < bar)
+      .sort((a, b) => b[0] - a[0]).map(([, i]) => i);
+    const sel = cappedSelection(below, forced);
+    selNote = "below minimum: " + below.length +
+      " neurons with 0 < rate < " + fmtBar(bar) +
+      " Hz whole-run (+ driven/perturbed), showing " + sel.size +
+      (sel.size < below.length + forced.size -
+        below.filter(i => forced.has(i)).length
+        ? " highest-rate (cap 48)" : "");
+    return sel;
+  }
+  if (mode === "nil"){
+    const nil = rates.map((r, i) => [r, i])
+      .filter(([r]) => r === 0).map(([, i]) => i)
+      .sort((a, b) => META.names[a].localeCompare(META.names[b]));
+    const sel = cappedSelection(nil, forced);
+    selNote = "nil: " + nil.length +
+      " neurons at 0 Hz whole-run (+ driven/perturbed), showing " +
+      sel.size + (nil.length > sel.size ? " (cap 48, by name)" : "");
+    return sel;
+  }
+  const active = activeIndices(bar);
+  const sel = cappedSelection(active, forced);
   selNote = (forced.size + active.filter(i => !forced.has(i)).length > 48)
-    ? active.length + " active neurons, showing " + sel.size +
+    ? active.length + " neurons at/above " + fmtBar(bar) +
+      " Hz, showing " + sel.size +
       " highest-rate (+ driven/perturbed); use all/active buttons " +
       "to see more"
     : "default: driven/perturbed + " + active.length +
-      " active neurons (\u22651 Hz whole-run), showing " + sel.size;
+      " neurons at/above " + fmtBar(bar) +
+      " Hz whole-run, showing " + sel.size;
   return sel;
+}
+function defaultSelection(){
+  return displaySetSelection();
+}
+function applyDisplaySet(){
+  if (!RUN){ displayBar(); return; }
+  selected = displaySetSelection();
+  syncCheckboxes(); drawAll();
 }
 function selActive(){
   if (!RUN) return;
-  const active = activeIndices();
+  const bar = displayBar();
+  const modeEl = $("display-set");
+  if (modeEl) modeEl.value = "above";
+  const btn = $("active-btn");
+  if (btn) btn.textContent =
+    "active neurons (\u2265" + fmtBar(bar) + " Hz)";
+  const active = activeIndices(bar);
   selected = forcedIndices();
   for (const i of active) selected.add(i);
   selNote = "active neurons: " + active.length +
-    " at \u22651 Hz whole-run (+ driven/perturbed), showing " +
-    selected.size;
+    " at \u2265" + fmtBar(bar) +
+    " Hz whole-run (+ driven/perturbed), showing " +
+    selected.size + " (uncapped)";
   syncCheckboxes(); drawAll();
 }
 function drawChart(){
