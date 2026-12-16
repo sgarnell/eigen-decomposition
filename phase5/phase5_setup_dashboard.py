@@ -1448,6 +1448,8 @@ PAGE = r"""<!DOCTYPE html>
       box-shadow:0 6px 12px rgba(0,0,0,.35);
       display:flex;align-items:center;gap:10px;flex-wrap:wrap}
  .run-bar .summary{font-size:12.5px;color:#D4D4D4;line-height:1.45}
+ .run-bar .save-cfg{font-size:12.5px;color:#D4D4D4;cursor:pointer;
+      display:inline-flex;align-items:center;gap:5px}
  .run-bar .run-status,.run-bar .err{flex-basis:100%;margin:0}
  .cards{display:flex;flex-wrap:wrap;gap:10px}
  .card{background:#1E1E1E;border:1px solid #3A3A3A;border-radius:6px;
@@ -1485,6 +1487,9 @@ PAGE = r"""<!DOCTYPE html>
 <div class="panel side">
  <div class="run-bar">
   <button class="run" id="run-btn" onclick="doRun()">RUN</button>
+  <label class="save-cfg"
+   title="Save this run and its config to run history; uncheck for exploratory runs that should not clutter history. Dose sweep always saves.">
+   <input type="checkbox" id="save-config" checked> Save Config</label>
   <span class="summary" id="run-summary">no run yet</span>
   <p class="note run-status" id="run-status"></p>
   <p class="err" id="run-err"></p>
@@ -1638,7 +1643,7 @@ PAGE = r"""<!DOCTYPE html>
   1500 -&gt; 2500 ms — same neurons and dose, shifted window, so PCI
   stays comparable with the grid.</p></div>
  <h2>Run history</h2>
- <p class="note">Every run is auto-saved as JSON in output/ beside the script; saved runs from earlier sessions load here too. <b>View dashboard</b> re-runs that exact config (deterministic, seed included) and shows its full dashboard without saving a duplicate; <b>load config</b> only fills the controls; <b>delete</b> removes
+ <p class="note">Runs are saved as JSON in output/ beside the script when <b>Save Config</b> (top bar) is checked — uncheck it for exploratory runs that should not clutter this list; saved runs from earlier sessions load here too. <b>View dashboard</b> re-runs that exact config (deterministic, seed included) and shows its full dashboard without saving a duplicate; <b>load config</b> only fills the controls; <b>delete</b> removes
  the run file (and its traces CSV) after confirmation. Tick runs and
  press <b>combined statistics</b> for the multi-run pairs table.</p>
  <div>
@@ -1964,9 +1969,12 @@ async function doDoseSweep(){
     return;
   }
   const btn = $("dose-sweep-btn");
+  const sweepNote = $("save-config").checked ? "" :
+    " (Save Config is unchecked, but dose sweep always saves —" +
+    " the curve is the record)";
   btn.disabled = true; $("run-err").textContent = "";
   $("dose-sweep-info").textContent =
-    "running 11 doses (each saved)…";
+    "running 11 doses (each saved)…" + sweepNote;
   $("dose-body").innerHTML = "<p class='note'>sweep running…</p>";
   try {
     const resp = await fetch("/api/dose_sweep", {method: "POST",
@@ -1976,7 +1984,7 @@ async function doDoseSweep(){
     if (!resp.ok) throw new Error(data.error || resp.status);
     renderDoseSweep(data);
     $("dose-sweep-info").textContent = data.compound +
-      " sweep done; 11 runs saved to history";
+      " sweep done; 11 runs saved to history" + sweepNote;
     const hr = await fetch("/api/history");
     if (hr.ok){ history = await hr.json(); viewing = -1;
       renderHistory(); }
@@ -2369,19 +2377,28 @@ function updateRunSummary(){
     ((h.duration_ms || 3000) / 1000) + " s";
 }
 async function doRun(){
+  const save = $("save-config").checked;
   setRunning(true); $("run-err").textContent = "";
   $("run-status").textContent = "running…";
   try {
     const resp = await fetch("/api/run", {method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({config: readConfig(), save: true})});
+      body: JSON.stringify({config: readConfig(), save: save})});
     const data = await resp.json();
     if (!resp.ok) throw new Error(data.error || resp.status);
-    RUN = data; viewing = 0;
-    history.unshift(data); renderHistory(); renderResults(); renderGrids();
+    RUN = data;
+    if (save){
+      viewing = 0;
+      history.unshift(data); renderHistory();
+    } else {
+      viewing = -1; renderHistory();
+    }
+    renderResults(); renderGrids();
     $("run-status").textContent = "done in " + data.headline.runtime_s +
-      " s; saved output/" + data.saved_to +
-      (data.traces_csv ? " + " + data.traces_csv : "");
+      " s; " + (save ?
+        "saved output/" + data.saved_to +
+        (data.traces_csv ? " + " + data.traces_csv : "") :
+        "not saved (Save Config unchecked)");
   } catch (e) {
     $("run-err").textContent = "Run failed: " + e.message;
     $("run-status").textContent = "";
