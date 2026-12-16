@@ -1571,6 +1571,7 @@ PAGE = r"""<!DOCTYPE html>
  </div>
  <div class="panel"><h2 style="margin-top:2px">Voltage traces + spike raster</h2>
   <div>
+   <button onclick="selActive()">active neurons</button>
    <button onclick="addRel('down')">+ downstream</button>
    <button onclick="addRel('up')">+ upstream</button>
    <button onclick="selAll()">all</button>
@@ -2475,10 +2476,11 @@ function renderResults(){
     "<th>mean rate (Hz)</th></tr>" + RUN.family_rates.map(f =>
       "<tr><td>" + f.family + "</td><td>" + f.n + "</td><td>" +
       f.mean_rate.toFixed(2) + "</td></tr>").join("") + "</table>";
-  // default selection: perturbed + driven (bump) neurons
-  selected = new Set();
-  for (const nm of RUN.perturbed.concat(RUN.driven))
-    selected.add(META.names.indexOf(nm));
+  // default selection (Saul 2026-12-15, "let the neurons tell us
+  // what to display"): driven + perturbed always, plus every
+  // neuron with measurable activation (whole-run rate >= 1 Hz,
+  // the coherence gate), capped at 48 total by highest rate.
+  selected = defaultSelection();
   syncCheckboxes(); drawAll(); drawStrip();
 }
 
@@ -2510,8 +2512,53 @@ function drawStrip(){
   }
 }
 
+let selNote = "";
 function drawAll(){ drawChart(); drawRaster();
-  $("sel-info").textContent = selected.size + " neurons selected"; }
+  $("sel-info").textContent = selected.size + " neurons selected" +
+    (selNote ? " — " + selNote : ""); }
+function forcedIndices(){
+  const out = new Set();
+  if (!RUN) return out;
+  for (const nm of RUN.perturbed.concat(RUN.driven)){
+    const i = META.names.indexOf(nm);
+    if (i >= 0) out.add(i);
+  }
+  return out;
+}
+function activeIndices(){
+  // measurable activation: whole-run rate >= 1 Hz (coherence gate);
+  // fall back to baseline rates for any legacy result lacking them
+  if (!RUN) return [];
+  const rates = RUN.rates_whole || RUN.rates || [];
+  return rates.map((r, i) => [r, i]).filter(([r]) => r >= 1.0)
+    .sort((a, b) => b[0] - a[0]).map(([, i]) => i);
+}
+function defaultSelection(){
+  const forced = forcedIndices();
+  const active = activeIndices();
+  const sel = new Set(forced);
+  for (const i of active){
+    if (sel.size >= 48 && !forced.has(i)) break;
+    sel.add(i);
+  }
+  selNote = (forced.size + active.filter(i => !forced.has(i)).length > 48)
+    ? active.length + " active neurons, showing " + sel.size +
+      " highest-rate (+ driven/perturbed); use all/active buttons " +
+      "to see more"
+    : "default: driven/perturbed + " + active.length +
+      " active neurons (\u22651 Hz whole-run), showing " + sel.size;
+  return sel;
+}
+function selActive(){
+  if (!RUN) return;
+  const active = activeIndices();
+  selected = forcedIndices();
+  for (const i of active) selected.add(i);
+  selNote = "active neurons: " + active.length +
+    " at \u22651 Hz whole-run (+ driven/perturbed), showing " +
+    selected.size;
+  syncCheckboxes(); drawAll();
+}
 function drawChart(){
   const cv = $("chart"), ctx = cv.getContext("2d");
   const W = cv.clientWidth || 800, H = 340;
@@ -2606,11 +2653,12 @@ function addRel(dir){
   const add = new Set(selected);
   for (const i of selected)
     for (const j of (dir === "down" ? META.down[i] : META.up[i])) add.add(j);
-  selected = add; syncCheckboxes(); drawAll();
+  selected = add; selNote = ""; syncCheckboxes(); drawAll();
 }
 function selAll(){ selected = new Set(META.names.map((_, i) => i));
+  selNote = ""; syncCheckboxes(); drawAll(); }
+function selNone(){ selected = new Set(); selNote = "";
   syncCheckboxes(); drawAll(); }
-function selNone(){ selected = new Set(); syncCheckboxes(); drawAll(); }
 
 async function init(){
   const resp = await fetch("/api/meta");
@@ -2638,7 +2686,7 @@ async function init(){
     cb.addEventListener("change", () => {
       const i = parseInt(cb.value, 10);
       if (cb.checked) selected.add(i); else selected.delete(i);
-      drawAll();
+      selNote = ""; drawAll();
     }));
   CHANNELS = META.channels || [];
   FAMILIES = META.families || [];
