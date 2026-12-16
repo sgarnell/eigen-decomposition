@@ -1703,6 +1703,20 @@ PAGE = r"""<!DOCTYPE html>
   </div>
   <canvas id="chart" height="340"></canvas>
   <canvas id="tone-chart" height="110"></canvas>
+  <div style="margin-top:6px">
+   <b style="color:#4EC9B0">Population firing rate</b>
+   <label title="Trailing running-mean window; display only">
+    window
+    <input type="range" id="pop-window" min="0" max="5" step="1"
+     value="2" style="width:180px;vertical-align:middle"
+     oninput="drawPopRate()">
+    <span id="pop-window-label">100 ms</span></label>
+   <span class="note">running mean over the previous window,
+   Hz per neuron; bright = displayed/selected neurons,
+   faint = all neurons</span>
+  </div>
+  <canvas id="poprate-chart" height="130"></canvas>
+  <p class="note" id="poprate-info">No run yet.</p>
   <canvas id="raster" height="190"></canvas>
   <p class="note" id="raster-info">Traces transferred at display
   resolution (2 ms at 3000 ms, coarser for longer runs; analysis
@@ -2700,7 +2714,7 @@ function drawStrip(){
 }
 
 let selNote = "";
-function drawAll(){ drawChart(); drawTone(); drawRaster();
+function drawAll(){ drawChart(); drawTone(); drawPopRate(); drawRaster();
   $("sel-info").textContent = selected.size + " neurons selected" +
     (selNote ? " — " + selNote : ""); }
 function forcedIndices(){
@@ -2927,6 +2941,137 @@ function drawTone(){
   for (let t = 0; t <= DUR; t += tickStep)
     ctx.fillText(String(t), X(t) - 10, H - 6);
   ctx.fillText("ms", x1 - 18, H - 6);
+}
+// Population firing rate: spike times already transferred for the
+// raster are binned client-side in 5 ms bins (no extra payload),
+// then boxcar-smoothed over a trailing window. Recomputed on
+// selection / min-rate / display-set / window changes, no re-run.
+const POP_BIN_MS = 5;
+const POP_WINDOWS = [25, 50, 100, 200, 500, 1000];
+function popWindowMs(){
+  const el = $("pop-window");
+  const idx = el ? Math.min(POP_WINDOWS.length - 1,
+    Math.max(0, parseInt(el.value, 10) || 0)) : 2;
+  return POP_WINDOWS[idx];
+}
+function popBinCounts(spikes, indices, durMs){
+  const nb = Math.max(1, Math.ceil(durMs / POP_BIN_MS));
+  const counts = new Float64Array(nb);
+  for (const i of indices)
+    for (const t of (spikes[i] || [])){
+      const b = Math.floor(t / POP_BIN_MS);
+      if (b >= 0 && b < nb) counts[b] += 1;
+    }
+  return counts;
+}
+function popRunningRate(counts, nNeurons, windowMs){
+  // trailing boxcar: rate at bin i = spikes in (end-window, end]
+  // per neuron per second. Bins before the first full window are
+  // NaN (not plotted): dividing by elapsed time there makes the
+  // initial transient spike dominate the scale and peak readout.
+  const wBins = Math.max(1, Math.round(windowMs / POP_BIN_MS));
+  const prefix = new Float64Array(counts.length + 1);
+  for (let i = 0; i < counts.length; i++)
+    prefix[i + 1] = prefix[i] + counts[i];
+  const out = new Float64Array(counts.length).fill(NaN);
+  if (!nNeurons) return out;
+  for (let i = wBins - 1; i < counts.length; i++)
+    out[i] = (prefix[i + 1] - prefix[i + 1 - wBins]) /
+      (nNeurons * windowMs / 1000);
+  return out;
+}
+function popWindowMean(spikes, indices, t0, t1){
+  if (!indices.length || t1 <= t0) return 0;
+  let n = 0;
+  for (const i of indices)
+    for (const t of (spikes[i] || []))
+      if (t >= t0 && t < t1) n += 1;
+  return n / (indices.length * (t1 - t0) / 1000);
+}
+function drawPopRate(){
+  const cv = $("poprate-chart"); if (!cv) return;
+  const ctx = cv.getContext("2d");
+  const W = cv.clientWidth || 800, H = 130;
+  cv.width = W; cv.height = H;
+  ctx.fillStyle = "#1E1E1E"; ctx.fillRect(0, 0, W, H);
+  ctx.font = "11px sans-serif"; ctx.fillStyle = "#9A9A9A";
+  const win = popWindowMs();
+  const lbl = $("pop-window-label");
+  if (lbl) lbl.textContent = win + " ms";
+  if (!RUN || !RUN.spikes){
+    ctx.fillText("population firing rate — no run yet", 44, 20);
+    return;
+  }
+  const DUR = RUN.config.duration_ms || 3000;
+  const selIdx = [...selected];
+  const allIdx = RUN.spikes.map((_, i) => i);
+  const selRate = popRunningRate(
+    popBinCounts(RUN.spikes, selIdx, DUR), selIdx.length, win);
+  const allRate = popRunningRate(
+    popBinCounts(RUN.spikes, allIdx, DUR), allIdx.length, win);
+  let peak = 0, peakBin = 0;
+  selRate.forEach((v, i) => { if (v > peak){ peak = v; peakBin = i; } });
+  let ymax = Math.max(1, peak,
+    ...Array.from(allRate).filter((v, i) => i % 10 === 0 && isFinite(v)));
+  ymax = Math.ceil(ymax * 1.15 * 2) / 2;
+  const x0 = 44, x1 = W - 8, y0 = 18, y1 = H - 22;
+  const X = t => x0 + (x1 - x0) * t / DUR;
+  const Y = v => y1 - (y1 - y0) * v / ymax;
+  ctx.fillStyle = "rgba(197,134,192,0.13)";
+  for (const st of (RUN.pert_pulse_starts || [2000]))
+    ctx.fillRect(X(st), y0,
+      Math.max(1, X(st + RUN.config.pert_dur) - X(st)), y1 - y0);
+  ctx.strokeStyle = "#3A3A3A"; ctx.fillStyle = "#9A9A9A";
+  const ystep = ymax <= 2 ? 0.5 : ymax <= 10 ? 2 : ymax <= 25 ? 5 : 10;
+  for (let v = 0; v <= ymax + 1e-9; v += ystep){
+    ctx.fillText(v.toFixed(ystep < 1 ? 1 : 0), 14, Y(v) + 4);
+    ctx.beginPath(); ctx.moveTo(x0, Y(v)); ctx.lineTo(x1, Y(v));
+    ctx.stroke();
+  }
+  const line = (series, colour, width) => {
+    ctx.strokeStyle = colour; ctx.lineWidth = width;
+    ctx.beginPath();
+    let started = false;
+    series.forEach((v, i) => {
+      if (!isFinite(v)) return;
+      const px = X((i + 1) * POP_BIN_MS), py = Y(v);
+      if (!started){ ctx.moveTo(px, py); started = true; }
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke(); ctx.lineWidth = 1;
+  };
+  line(allRate, "rgba(154,154,154,0.55)", 1);
+  if (selIdx.length) line(selRate, "#4EC9B0", 1.8);
+  const modeEl = $("display-set");
+  const mode = modeEl ? modeEl.value : "above";
+  ctx.fillStyle = "#4EC9B0";
+  ctx.fillText("selected " + selIdx.length + " neurons (" +
+    (mode === "above" ? "at/above " + fmtBar(displayBar()) + " Hz" :
+     mode === "below" ? "below " + fmtBar(displayBar()) + " Hz" :
+     "nil") + ", bright) vs all " + allIdx.length +
+    " neurons (faint); " + win + " ms trailing window", x0, 12);
+  ctx.fillStyle = "#9A9A9A";
+  const tickStep = DUR <= 3000 ? 500 : DUR <= 10000 ? 2000 :
+    DUR <= 30000 ? 5000 : 10000;
+  for (let t = 0; t <= DUR; t += tickStep)
+    ctx.fillText(String(t), X(t) - 10, H - 6);
+  ctx.fillText("ms", x1 - 18, H - 6);
+  const info = $("poprate-info");
+  if (info){
+    const base = popWindowMean(RUN.spikes, selIdx, 500, 2000);
+    const resp = popWindowMean(RUN.spikes, selIdx, 2000, 3000);
+    info.textContent = selIdx.length
+      ? "Selected-set rate: peak " + peak.toFixed(2) +
+        " Hz/neuron at " + ((peakBin + 1) * POP_BIN_MS) +
+        " ms (" + win + " ms window); mean baseline 500 -> 2000 ms " +
+        base.toFixed(2) + " Hz/neuron, response 2000 -> 3000 ms " +
+        resp.toFixed(2) + " Hz/neuron" +
+        (RUN.config.recurring
+          ? " (recurring perturbation: windows shown for reference)"
+          : "") + "."
+      : "No neurons selected — faint line is all " +
+        allIdx.length + " neurons.";
+  }
 }
 function drawRaster(){
   const cv = $("raster"), ctx = cv.getContext("2d");
