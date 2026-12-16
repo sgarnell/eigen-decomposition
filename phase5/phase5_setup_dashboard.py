@@ -1442,6 +1442,13 @@ PAGE = r"""<!DOCTYPE html>
  button.run{background:#0E639C;color:#FFFFFF;font-size:15px;
       padding:8px 26px;border:none}
  button.run:disabled{background:#3A3A3A;color:#9A9A9A}
+ .run-bar{position:sticky;top:-12px;z-index:20;background:#252526;
+      margin:-12px -16px 10px;padding:10px 16px;
+      border-bottom:1px solid #3A3A3A;border-radius:6px 6px 0 0;
+      box-shadow:0 6px 12px rgba(0,0,0,.35);
+      display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+ .run-bar .summary{font-size:12.5px;color:#D4D4D4;line-height:1.45}
+ .run-bar .run-status,.run-bar .err{flex-basis:100%;margin:0}
  .cards{display:flex;flex-wrap:wrap;gap:10px}
  .card{background:#1E1E1E;border:1px solid #3A3A3A;border-radius:6px;
       padding:8px 14px;min-width:105px}
@@ -1476,6 +1483,12 @@ PAGE = r"""<!DOCTYPE html>
 <p class="note" id="meta-line">loading network…</p>
 <div class="cols">
 <div class="panel side">
+ <div class="run-bar">
+  <button class="run" id="run-btn" onclick="doRun()">RUN</button>
+  <span class="summary" id="run-summary">no run yet</span>
+  <p class="note run-status" id="run-status"></p>
+  <p class="err" id="run-err"></p>
+ </div>
  <h2 style="margin-top:2px">Controls (all declared)</h2>
  <div class="ctl"><label>Coupling gain γ (1 -&gt; 150)</label>
   <input type="range" id="gain-r" min="1" max="150" step="1" value="20">
@@ -1624,9 +1637,6 @@ PAGE = r"""<!DOCTYPE html>
   (setup-dashboard window), not the v8 episode window
   1500 -&gt; 2500 ms — same neurons and dose, shifted window, so PCI
   stays comparable with the grid.</p></div>
- <button class="run" id="run-btn" onclick="doRun()">RUN</button>
- <p class="note" id="run-status"></p>
- <p class="err" id="run-err"></p>
  <h2>Run history</h2>
  <p class="note">Every run is auto-saved as JSON in output/ beside the script; saved runs from earlier sessions load here too. <b>View dashboard</b> re-runs that exact config (deterministic, seed included) and shows its full dashboard without saving a duplicate; <b>load config</b> only fills the controls; <b>delete</b> removes
  the run file (and its traces CSV) after confirmation. Tick runs and
@@ -2344,9 +2354,22 @@ function writeConfig(c){
       r.checked = (r.value === c[name]));
 }
 
-async function doRun(){
+function setRunning(on){
   const btn = $("run-btn");
-  btn.disabled = true; $("run-err").textContent = "";
+  btn.disabled = on;
+  btn.textContent = on ? "Running..." : "RUN";
+}
+function updateRunSummary(){
+  if (!RUN){ $("run-summary").textContent = "no run yet"; return; }
+  const h = RUN.headline;
+  $("run-summary").textContent =
+    (h.pci === null ? "PCI n/a (recurring)" :
+     "PCI " + h.pci.toFixed(3)) +
+    " · " + h.active_neurons + " active ≥1 Hz · " +
+    ((h.duration_ms || 3000) / 1000) + " s";
+}
+async function doRun(){
+  setRunning(true); $("run-err").textContent = "";
   $("run-status").textContent = "running…";
   try {
     const resp = await fetch("/api/run", {method: "POST",
@@ -2362,7 +2385,7 @@ async function doRun(){
   } catch (e) {
     $("run-err").textContent = "Run failed: " + e.message;
     $("run-status").textContent = "";
-  } finally { btn.disabled = false; }
+  } finally { setRunning(false); }
 }
 
 let viewing = -1;
@@ -2555,6 +2578,7 @@ async function viewHist(i){
   }
   // saved run from an earlier session: re-run exact config, no duplicate save
   $("run-status").textContent = "re-running " + h.saved_to + " …";
+  setRunning(true);
   try {
     const resp = await fetch("/api/run", {method: "POST",
       headers: {"Content-Type": "application/json"},
@@ -2572,7 +2596,7 @@ async function viewHist(i){
     window.scrollTo({top: 0, behavior: "smooth"});
   } catch (e) {
     $("run-err").textContent = "View failed: " + e.message;
-  }
+  } finally { setRunning(false); }
 }
 
 function card(k, v, colour){
@@ -2580,6 +2604,7 @@ function card(k, v, colour){
     v + "</div><div class='k'>" + k + "</div></div>";
 }
 function renderResults(){
+  updateRunSummary();
   const h = RUN.headline;
   const pciNA = h.pci === null;
   $("cards").innerHTML =
