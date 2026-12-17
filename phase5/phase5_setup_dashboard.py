@@ -1596,14 +1596,15 @@ PAGE = r"""<!DOCTYPE html>
   </select>
   <p class="note" id="inhib-note"></p></div>
  <div class="ctl"><label>Dose (normalised 0 -&gt; 1)</label>
-  <input type="range" id="inhib_dose-r" min="0" max="1" step="0.05" value="0">
+  <input type="range" id="inhib_dose-r" min="0" max="1" step="0.05" value="0"
+   oninput="inhibPreview()">
   <input type="number" id="inhib_dose" value="0" step="0.05" min="0" max="1"
-   onchange="inhibPreview()"></div>
+   oninput="inhibPreview()"></div>
  <div class="ctl"><label>EC50 (0 -&gt; 1) · Hill slope</label>
   <input type="number" id="inhib_ec50" value="0.5" step="0.05" min="0" max="1"
-   onchange="inhibPreview()">
+   oninput="inhibPreview()">
   <input type="number" id="inhib_hill" value="2" step="0.5" min="0.1" max="10"
-   onchange="inhibPreview()"></div>
+   oninput="inhibPreview()"></div>
  <div class="ctl"><label>Onset delay ms (0 = whole run) · ramp ms
   (real onset seconds / washout minutes, time-compressed)</label>
   <input type="number" id="inhib_onset_ms" value="0" step="100" min="0" max="60000">
@@ -1611,11 +1612,11 @@ PAGE = r"""<!DOCTYPE html>
  <div class="ctl"><label>Emax per class (adjustable; negative =
   impact enhanced) ACh · Glu · GABA</label>
   <input type="number" id="inhib_emax_ach" value="0.9" step="0.1"
-   onchange="inhibPreview()">
+   oninput="inhibPreview()">
   <input type="number" id="inhib_emax_glu" value="0.2" step="0.1"
-   onchange="inhibPreview()">
+   oninput="inhibPreview()">
   <input type="number" id="inhib_emax_gaba" value="0.2" step="0.1"
-   onchange="inhibPreview()">
+   oninput="inhibPreview()">
   <p class="note" id="inhib-preview"></p></div>
  <div class="ctl">
   <button id="dose-sweep-btn" onclick="doDoseSweep()">
@@ -1712,8 +1713,9 @@ PAGE = r"""<!DOCTYPE html>
      oninput="drawPopRate()">
     <span id="pop-window-label">100 ms</span></label>
    <span class="note">running mean over the previous window,
-   Hz per neuron; bright = displayed/selected neurons,
-   faint = all neurons</span>
+   Hz per neuron; selected neurons coloured by Hz on a fixed
+   0 -&gt; 25 Hz scale (same colour = same Hz every run),
+   faint grey = all neurons</span>
   </div>
   <canvas id="poprate-chart" height="130"></canvas>
   <p class="note" id="poprate-info">No run yet.</p>
@@ -1959,7 +1961,7 @@ function inhibImpactsJS(){
 }
 function inhibPreview(){
   const im = inhibImpactsJS();
-  $("inhib-preview").textContent = "Impact at full effect: ACh " +
+  $("inhib-preview").textContent = "Impact at current dose: ACh " +
     im.ach.toFixed(2) + " · Glu " + im.glu.toFixed(2) +
     " · GABA " + im.gaba.toFixed(2) +
     " (monoamine release unscaled).";
@@ -2947,6 +2949,21 @@ function drawTone(){
 // then boxcar-smoothed over a trailing window. Recomputed on
 // selection / min-rate / display-set / window changes, no re-run.
 const POP_BIN_MS = 5;
+// Fixed absolute colour scale for selected-set rate: same Hz ->
+// same colour every run, so runs compare by colour. Viridis-like
+// stops, clamped at 25 Hz.
+const POP_COLOUR_MAX = 25;
+const VIRIDIS = [[68,1,84],[72,35,116],[64,67,135],[49,104,142],
+  [38,130,142],[31,158,137],[53,183,121],[109,205,89],
+  [180,222,44],[253,231,37]];
+function popColour(hz){
+  const t = Math.min(1, Math.max(0, hz / POP_COLOUR_MAX));
+  const x = t * (VIRIDIS.length - 1), i = Math.min(
+    VIRIDIS.length - 2, Math.floor(x)), f = x - i;
+  const c = VIRIDIS[i].map((v, k) =>
+    Math.round(v + (VIRIDIS[i + 1][k] - v) * f));
+  return "rgb(" + c.join(",") + ")";
+}
 const POP_WINDOWS = [25, 50, 100, 200, 500, 1000];
 function popWindowMs(){
   const el = $("pop-window");
@@ -3041,14 +3058,40 @@ function drawPopRate(){
     ctx.stroke(); ctx.lineWidth = 1;
   };
   line(allRate, "rgba(154,154,154,0.55)", 1);
-  if (selIdx.length) line(selRate, "#4EC9B0", 1.8);
+  if (selIdx.length){
+    // segment-wise stroke, colour = Hz on fixed 0 -> 25 scale
+    ctx.lineWidth = 2.2; ctx.lineCap = "round";
+    let prev = null;
+    selRate.forEach((v, i) => {
+      if (!isFinite(v)){ prev = null; return; }
+      const px = X((i + 1) * POP_BIN_MS), py = Y(v);
+      if (prev){
+        ctx.strokeStyle = popColour((v + prev.v) / 2);
+        ctx.beginPath(); ctx.moveTo(prev.x, prev.y);
+        ctx.lineTo(px, py); ctx.stroke();
+      }
+      prev = {x: px, y: py, v: v};
+    });
+    ctx.lineWidth = 1;
+  }
+  // colour bar: fixed 0 -> 25 Hz, labelled every 5 Hz
+  const cbx = x1 - 150, cby = 24, cbw = 140, cbh = 7;
+  for (let i = 0; i < cbw; i++){
+    ctx.fillStyle = popColour(POP_COLOUR_MAX * i / cbw);
+    ctx.fillRect(cbx + i, cby, 1, cbh);
+  }
+  ctx.fillStyle = "#9A9A9A"; ctx.font = "9.5px sans-serif";
+  for (let v = 0; v <= 25; v += 5)
+    ctx.fillText(String(v), cbx + cbw * v / 25 - 3, cby + cbh + 10);
+  ctx.fillText("Hz (fixed scale)", cbx, cby - 3);
+  ctx.font = "11px sans-serif";
   const modeEl = $("display-set");
   const mode = modeEl ? modeEl.value : "above";
   ctx.fillStyle = "#4EC9B0";
   ctx.fillText("selected " + selIdx.length + " neurons (" +
     (mode === "above" ? "at/above " + fmtBar(displayBar()) + " Hz" :
      mode === "below" ? "below " + fmtBar(displayBar()) + " Hz" :
-     "nil") + ", bright) vs all " + allIdx.length +
+     "nil") + ", coloured by Hz) vs all " + allIdx.length +
     " neurons (faint); " + win + " ms trailing window", x0, 12);
   ctx.fillStyle = "#9A9A9A";
   const tickStep = DUR <= 3000 ? 500 : DUR <= 10000 ? 2000 :
