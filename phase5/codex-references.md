@@ -134,6 +134,12 @@ General anesthetics act on specific transmitter-gated targets (Franks; Hemmings 
 - Franks, N. P. (2008). General anaesthesia: from molecular targets to neuronal pathways of sleep and arousal. Nature Reviews Neuroscience 9(5): 370–386. DOI: 10.1038/nrn2372
 - Hemmings, H. C. Jr et al. (2019). Towards a comprehensive understanding of anesthetic mechanisms of action: a decade of discovery. Trends in Pharmacological Sciences 40(7): 464–481. DOI: 10.1016/j.tips.2019.05.001
 - Wafford, K. A. & Ebert, B. (2006). Gaboxadol — a new awakening in sleep. Current Opinion in Pharmacology 6(1): 30–36. DOI: 10.1016/j.coph.2005.10.004
+- Platholi, J. & Hemmings, H. C. Jr (2022). Effects of general anesthetics on synaptic transmission and plasticity. Current Neuropharmacology 20(1): 27–54. DOI: 10.2174/1570159X19666210803105232
+- Troup, M., Tainton-Heap, L. A. L. & van Swinderen, B. (2023). Neural ensemble fragmentation in the anesthetized Drosophila brain. Journal of Neuroscience 43(14): 2537–2551. DOI: 10.1523/JNEUROSCI.1657-22.2023
+- Kottler, B. et al. (2013). A sleep/wake circuit controls isoflurane sensitivity in Drosophila. Current Biology 23(7): 594–598. DOI: 10.1016/j.cub.2013.02.021
+- Cohen, D., Zalucki, O. H., van Swinderen, B. & Tsuchiya, N. (2016). Local versus global effects of isoflurane anesthesia on visual processing in the fly brain. eNeuro 3(4): ENEURO.0116-16.2016. DOI: 10.1523/ENEURO.0116-16.2016
+- Zanos, P. & Gould, T. D. (2018). Mechanisms of ketamine action as an antidepressant. Molecular Psychiatry 23(4): 801–811. DOI: 10.1038/mp.2017.255
+- Chvilicek, M. M., Titos, I. & Rothenfluh, A. (2020). The neurotransmitters involved in Drosophila alcohol-induced behaviors. Frontiers in Behavioral Neuroscience 14: 607700. DOI: 10.3389/fnbeh.2020.607700
 - Hill, A. V. (1910). The possible effects of the aggregation of the molecules of haemoglobin on its dissociation curves. Journal of Physiology 40: iv–vii (Proceedings of the Physiological Society). DOI: 10.1113/jphysiol.1910.sp001386
 
 ## [17] Monoamine tone saturation (Hill/Langmuir occupancy)
@@ -171,3 +177,32 @@ Saturating occupancy m/(1+m) is the Hill/Langmuir form; K = 1 in tone units (m =
 22. Wafford, K. A. & Ebert, B. (2006). Gaboxadol — a new awakening in sleep. Current Opinion in Pharmacology 6(1): 30–36. DOI: 10.1016/j.coph.2005.10.004
 23. Hill, A. V. (1910). The possible effects of the aggregation of the molecules of haemoglobin on its dissociation curves. Journal of Physiology 40: iv–vii (Proceedings of the Physiological Society). DOI: 10.1113/jphysiol.1910.sp001386
 24. Langmuir, I. (1918). The adsorption of gases on plane surfaces of glass, mica and platinum. Journal of the American Chemical Society 40(9): 1361–1403. DOI: 10.1021/ja02242a004
+25. Platholi, J. & Hemmings, H. C. Jr (2022). Effects of general anesthetics on synaptic transmission and plasticity. Current Neuropharmacology 20(1): 27–54. DOI: 10.2174/1570159X19666210803105232
+26. Troup, M., Tainton-Heap, L. A. L. & van Swinderen, B. (2023). Neural ensemble fragmentation in the anesthetized Drosophila brain. Journal of Neuroscience 43(14): 2537–2551. DOI: 10.1523/JNEUROSCI.1657-22.2023
+27. Kottler, B. et al. (2013). A sleep/wake circuit controls isoflurane sensitivity in Drosophila. Current Biology 23(7): 594–598. DOI: 10.1016/j.cub.2013.02.021
+28. Cohen, D., Zalucki, O. H., van Swinderen, B. & Tsuchiya, N. (2016). Local versus global effects of isoflurane anesthesia on visual processing in the fly brain. eNeuro 3(4): ENEURO.0116-16.2016. DOI: 10.1523/ENEURO.0116-16.2016
+29. Zanos, P. & Gould, T. D. (2018). Mechanisms of ketamine action as an antidepressant. Molecular Psychiatry 23(4): 801–811. DOI: 10.1038/mp.2017.255
+30. Chvilicek, M. M., Titos, I. & Rothenfluh, A. (2020). The neurotransmitters involved in Drosophila alcohol-induced behaviors. Frontiers in Behavioral Neuroscience 14: 607700. DOI: 10.3389/fnbeh.2020.607700
+
+## Sedatives / anesthetics — reading list
+
+Short list for Saul (added 2026-12-17), each verified; note states which dashboard assumption it bears on.
+
+1. Platholi, J. & Hemmings, H. C. Jr (2022). Effects of general anesthetics on synaptic transmission and plasticity. Current Neuropharmacology 20(1): 27–54. DOI: 10.2174/1570159X19666210803105232
+   Why read: the direct source for "depress excitatory and/or enhance inhibitory transmission, agent-specific" — supports per-class impact factor [16], and warns the ACh-strong/Glu-GABA-weak split is compound-dependent, not universal.
+2. Hemmings, H. C. Jr et al. (2019). Towards a comprehensive understanding of anesthetic mechanisms of action: a decade of discovery. Trends in Pharmacological Sciences 40(7): 464–481. DOI: 10.1016/j.tips.2019.05.001
+   Why read: decade review of targets (GABA_A, NMDA, two-pore K+) and network mechanisms — background for compound presets in [16]. (Journal is Trends in Pharmacological Sciences, not Pharmacological Reviews.)
+3. Franks, N. P. (2008). General anaesthesia: from molecular targets to neuronal pathways of sleep and arousal. Nature Reviews Neuroscience 9(5): 370–386. DOI: 10.1038/nrn2372
+   Why read: classic targets-to-arousal-pathways framing; sleep/anesthesia overlap motivates onset/washout timing and the monoamine question.
+4. Troup, M., Tainton-Heap, L. A. L. & van Swinderen, B. (2023). Neural ensemble fragmentation in the anesthetized Drosophila brain. Journal of Neuroscience 43(14): 2537–2551. DOI: 10.1523/JNEUROSCI.1657-22.2023
+   Why read: Bruno's lab, whole-brain fly isoflurane imaging — ensembles fragment and lose diversity rather than silencing; the empirical target for PCI/population-rate behaviour under dose. (First author Troup, not Singh.)
+5. Kottler, B. et al. (2013). A sleep/wake circuit controls isoflurane sensitivity in Drosophila. Current Biology 23(7): 594–598. DOI: 10.1016/j.cub.2013.02.021
+   Why read: monoaminergic modulation of fan-shaped-body sleep neurons gates isoflurane sensitivity — directly bears on the "monoamine release spared" assumption and FB circuitry in this dataset.
+6. Cohen, D., Zalucki, O. H., van Swinderen, B. & Tsuchiya, N. (2016). Local versus global effects of isoflurane anesthesia on visual processing in the fly brain. eNeuro 3(4): ENEURO.0116-16.2016. DOI: 10.1523/ENEURO.0116-16.2016
+   Why read: fly LFP under isoflurane — central power/coherence fall, peripheral responses can rise; supports noise-scaling caution (background activity is suppressed centrally, not uniformly) and local-vs-global readout differences.
+7. Wafford, K. A. & Ebert, B. (2006). Gaboxadol — a new awakening in sleep. Current Opinion in Pharmacology 6(1): 30–36. DOI: 10.1016/j.coph.2005.10.004
+   Why read: gaboxadol as selective extrasynaptic delta-GABA_A agonist — grounds the opposite-mechanism preset (GABA impact up, ACh near normal).
+8. Zanos, P. & Gould, T. D. (2018). Mechanisms of ketamine action as an antidepressant. Molecular Psychiatry 23(4): 801–811. DOI: 10.1038/mp.2017.255
+   Why read: ketamine NMDA antagonism incl. GABAergic-interneuron disinhibition hypotheses — shows why the ketamine Glu-suppression preset is a declared assumption, not settled mechanism. (Journal is Molecular Psychiatry.)
+9. Chvilicek, M. M., Titos, I. & Rothenfluh, A. (2020). The neurotransmitters involved in Drosophila alcohol-induced behaviors. Frontiers in Behavioral Neuroscience 14: 607700. DOI: 10.3389/fnbeh.2020.607700
+   Why read: ethanol in fly across dopamine/octopamine/serotonin/glutamate/GABA/ACh — ethanol preset touches monoamine systems too, relevant to monoamine-spared and noise-scaling assumptions.
