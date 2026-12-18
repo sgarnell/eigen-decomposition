@@ -1755,7 +1755,8 @@ PAGE = r"""<!DOCTYPE html>
         padding:12px 16px;margin:12px 0}
  .cols{display:flex;gap:4px;align-items:flex-start}
  .side{flex:0 0 var(--side-w,362px);box-sizing:border-box;
-      max-height:92vh;overflow:auto}
+      position:sticky;top:8px;height:calc(100vh - 16px);
+      overflow-y:auto;overflow-x:auto;overscroll-behavior:contain}
  .main{flex:1 1 auto;min-width:0}
  #splitter{flex:0 0 12px;align-self:stretch;cursor:col-resize;
       border-radius:4px;position:relative;touch-action:none;
