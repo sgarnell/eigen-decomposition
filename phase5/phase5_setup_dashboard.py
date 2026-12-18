@@ -1963,9 +1963,11 @@ PAGE = r"""<!DOCTYPE html>
   Raster lists selected neurons that spiked, sorted by spike count.</p>
   <div id="checkboxes"></div>
  </div>
- <div class="panel"><h2 style="margin-top:2px">Firing rates by family
-  (steady window 500 -&gt; 2000 ms)</h2>
+ <div class="panel"><details id="family-details">
+  <summary style="color:#4EC9B0;font-weight:bold;font-size:15px">Firing rates by family
+  (steady window 500 -&gt; 2000 ms)<span id="family-count"></span></summary>
   <div id="family-table"><p class="note">No run yet.</p></div>
+  </details>
  </div>
  <div class="panel"><details>
   <summary><b>Protocol, parameters and network accounting</b>
@@ -3183,6 +3185,8 @@ function renderResults(){
         "#D7BA7D") :
       card("monoamine tone m", "— (run predates tone readout)",
         "#D7BA7D"));
+  $("family-count").textContent =
+    " — " + RUN.family_rates.length + " families (click to show/hide)";
   $("family-table").innerHTML = "<table><tr><th>family</th><th>n</th>" +
     "<th>mean rate (Hz)</th></tr>" + RUN.family_rates.map(f =>
       "<tr><td>" + f.family + "</td><td>" + f.n + "</td><td>" +
