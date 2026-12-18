@@ -1625,7 +1625,8 @@ PAGE = r"""<!DOCTYPE html>
  .note{color:#9A9A9A;font-size:12px;line-height:1.5}
  label{font-size:12.5px}
  .ctl{margin:8px 0}
- .ctl label{display:block;color:#DCDCAA;margin-bottom:2px}
+ .ctl label{display:block;color:#D4D4D4;margin-bottom:2px}
+ .plabel{color:#FFD700;font-weight:bold}
  input[type=number]{width:76px;background:#2D2D30;color:#D4D4D4;
       border:1px solid #3A3A3A;border-radius:4px;padding:3px 6px}
  input[type=range]{width:150px;vertical-align:middle}
@@ -1644,7 +1645,7 @@ PAGE = r"""<!DOCTYPE html>
  button#sweep-btn:disabled{background:#3A3A3A;color:#9A9A9A}
  button#dose-sweep-btn{border:1px solid #4EC9B0;color:#4EC9B0;
       font-weight:bold}
- .side h2{color:#FFD700;font-weight:bold}
+ .side h2{color:#4EC9B0;font-weight:bold}
  .run-bar{position:sticky;top:-12px;z-index:20;background:#252526;
       margin:-12px -16px 10px;padding:10px 16px;
       border-bottom:1px solid #3A3A3A;border-radius:6px 6px 0 0;
@@ -1663,7 +1664,7 @@ PAGE = r"""<!DOCTYPE html>
  td,th{padding:2px 10px 2px 0;text-align:right}
  th{color:#DCDCAA} td:first-child,th:first-child{text-align:left}
  canvas{display:block;width:100%;background:#1E1E1E}
- details{margin:4px 0} summary{cursor:pointer;color:#FFD700;font-weight:bold;font-size:12.5px}
+ details{margin:4px 0} summary{cursor:pointer;color:#D4D4D4;font-size:12.5px}
  .chk label{display:block;font-size:12px;padding:1px 0;cursor:pointer}
  .hist div{padding:4px 6px;border-bottom:1px solid #3A3A3A;cursor:pointer;
       font-size:12.5px}
@@ -1703,19 +1704,19 @@ PAGE = r"""<!DOCTYPE html>
   <button class="run" id="run-btn" onclick="doRun()">RUN</button>
   <label class="save-cfg"
    title="Save this run and its config to run history; uncheck for exploratory runs that should not clutter history. Dose sweep always saves.">
-   <input type="checkbox" id="save-config" checked> Save Config</label>
+   <input type="checkbox" id="save-config" checked> <span class="plabel">Save Config:</span> </label>
   <span class="summary" id="run-summary">no run yet</span>
   <p class="note run-status" id="run-status"></p>
   <p class="err" id="run-err"></p>
  </div>
  <h2 style="margin-top:2px">Controls: (all declared)</h2>
- <div class="ctl"><label>Coupling gain γ (1 -&gt; 150)</label>
+ <div class="ctl"><label><span class="plabel">Gain:</span> Coupling gain γ (1 -&gt; 150)</label>
   <input type="range" id="gain-r" min="1" max="150" step="1" value="20">
   <input type="number" id="gain" value="20" step="1"></div>
- <div class="ctl"><label>Input drive (0 -&gt; 24; peak current)</label>
+ <div class="ctl"><label><span class="plabel">Drive:</span> Input drive (0 -&gt; 24; peak current)</label>
   <input type="range" id="drive-r" min="0" max="24" step="0.5" value="10">
   <input type="number" id="drive" value="10" step="0.5"></div>
- <div class="ctl"><label>Δb monoamine tone m -&gt; b modulation
+ <div class="ctl"><label><span class="plabel">Δb:</span> monoamine tone m -&gt; b modulation
   (occupancy saturation [17]; slider 0 -&gt; 0.12, step 0.005;
   Δb 0.06 at m=1 = old unbounded Δb 0.03)</label>
   <input type="range" id="delta_b-r" min="0" max="0.12"
@@ -1724,16 +1725,16 @@ PAGE = r"""<!DOCTYPE html>
   <button onclick="setDb(0.12)">0.12</button>
   <input type="number" id="delta_b" value="0" step="0.005">
   <p class="note" id="delta_b-note"></p></div>
- <div class="ctl"><label>Background noise σ (Idea B; 0 = off;
+ <div class="ctl"><label><span class="plabel">Noise:</span> Background noise σ (Idea B; 0 = off;
   variance split into transmitter-class components in dataset
   proportions, each scaled by its class impact factor, monoamine
   spared [16] — noise substitutes background synaptic
   bombardment; since 2026-12-17)</label>
   <input type="number" id="noise_sigma" value="0" step="0.5" min="0"
    oninput="inhibPreview()">
-  seed <input type="number" id="noise_seed" value="1" step="1">
+  <span class="plabel">Seed:</span> <input type="number" id="noise_seed" value="1" step="1">
   <p class="note" id="noise-eff-note"></p></div>
- <div class="ctl"><label>Simulation duration (ms; 3000 -&gt; 60000;
+ <div class="ctl"><label><span class="plabel">Duration:</span> Simulation duration (ms; 3000 -&gt; 60000;
   PCI windows stay anchored 500 -&gt; 2000 / 2000 -&gt; 3000)</label>
   <input type="range" id="duration_ms-r" min="3000" max="60000"
    step="1000" value="3000">
@@ -1741,13 +1742,14 @@ PAGE = r"""<!DOCTYPE html>
    min="3000" max="60000" onchange="durationChanged()">
   <p class="note" id="duration-note"></p></div>
  <h2>Input channel: (tonic, whole run)</h2>
- <div class="ctl"><label>Channel (explicit neuron list from
+ <div class="ctl"><label><span class="plabel">Channel:</span> (explicit neuron list from
+  input_channels.json; runs never parse names) neuron list from
   input_channels.json; runs never parse names)</label>
   <select id="channel" onchange="channelChanged()"></select>
   <button class="del" onclick="deleteChannel()">delete channel</button>
   <p class="note" id="channel-info"></p></div>
  <div class="ctl"><details>
-  <summary><b>Dataset browser:</b> (read-only discovery; parser rules
+  <summary><span class="plabel">Dataset browser:</span>  (read-only discovery; parser rules
   group names into families — adding a channel resolves the explicit
   list once and writes it to input_channels.json)</summary>
   <p class="note">Bump profile: column tags (_C&lt;n&gt;_) give
@@ -1758,13 +1760,13 @@ PAGE = r"""<!DOCTYPE html>
   <div id="browser"></div>
  </details></div>
  <div id="bump-controls">
- <div class="ctl"><label id="bump-centre-label">Bump centre</label>
+ <div class="ctl"><label id="bump-centre-label"><span class="plabel">Bump centre:</span> </label>
   <input type="number" id="bump_centre" value="4.5" step="0.25" min="1" max="8"
    onchange="clampBump()"></div>
- <div class="ctl"><label id="bump-sigma-label">Bump width σ</label>
+ <div class="ctl"><label id="bump-sigma-label"><span class="plabel">Bump width:</span> σ</label>
   <input type="number" id="bump_sigma" value="1.5" step="0.25" min="0.1" max="7"
    onchange="clampBump()"></div>
- <div class="ctl"><label>Two-patch bump (patch positions approximate/declared,
+ <div class="ctl"><label><span class="plabel">Two-patch:</span> bump (patch positions approximate/declared,
   editable as PATCH_POSITIONS in the script)</label>
   <label><input type="radio" name="two_patch" value="off" checked>
    Off (v8 behaviour: column position)</label>
@@ -1780,21 +1782,21 @@ PAGE = r"""<!DOCTYPE html>
   be entered.</p></div>
  </div>
  <h2>Perturbation: (starts 2000 ms, fixed)</h2>
- <div class="ctl"><label>Cell type (families in the loaded dataset)</label>
+ <div class="ctl"><label><span class="plabel">Type:</span> Cell type (families in the loaded dataset)</label>
   <select id="pert_type" onchange="pertTypeChanged(true)"></select></div>
- <div class="ctl"><label>Instance</label>
+ <div class="ctl"><label><span class="plabel">Instance:</span> </label>
   <select id="pert_instance" onchange="pertMechanism()"></select>
   <p class="note" id="pert-mechanism"></p></div>
- <div class="ctl"><label>Amplitude (extra current units)</label>
+ <div class="ctl"><label><span class="plabel">Amplitude:</span> (extra current units)</label>
   <input type="number" id="pert_amp" value="15" step="1"></div>
- <div class="ctl"><label>Pulse duration (on, ms; window 2000 -&gt;
+ <div class="ctl"><label><span class="plabel">Duration:</span> Pulse duration (on, ms; window 2000 -&gt;
   2000+duration)</label>
   <input type="number" id="pert_dur" value="10" step="10" min="0.5"
    max="1000" onchange="recurringChanged()"></div>
  <div class="ctl"><label><input type="checkbox" id="recurring"
-   onchange="recurringChanged()"> Recurring perturbation
+   onchange="recurringChanged()"> <span class="plabel">Recurring:</span> perturbation
   (optogenetic-style repeated pulses until run end)</label>
-  <label>Off interval (gap between pulses, ms; minimum 10)</label>
+  <label><span class="plabel">Off interval:</span> (gap between pulses, ms; minimum 10)</label>
   <input type="number" id="off_interval_ms" value="1000" step="100"
    min="10" max="60000" onchange="recurringChanged()">
   <p class="note" id="period-note">Period (on + off): — ms</p>
@@ -1804,7 +1806,7 @@ PAGE = r"""<!DOCTYPE html>
   response window) — readout is entrainment/following in traces,
   raster, rates and coherence.</p></div>
  <h2>Inhibition: (anesthetic) [16]</h2>
- <div class="ctl"><label>Compound (impact factor per transmitter
+ <div class="ctl"><label><span class="plabel">Compound:</span> (impact factor per transmitter
   class; W untouched, monoamine release unscaled)</label>
   <select id="inhib_compound" onchange="compoundChanged()">
    <option value="none">None</option>
@@ -1815,21 +1817,21 @@ PAGE = r"""<!DOCTYPE html>
    <option value="custom">Custom</option>
   </select>
   <p class="note" id="inhib-note"></p></div>
- <div class="ctl"><label>Dose (normalised 0 -&gt; 1)</label>
+ <div class="ctl"><label><span class="plabel">Dose:</span> (normalised 0 -&gt; 1)</label>
   <input type="range" id="inhib_dose-r" min="0" max="1" step="0.05" value="0"
    oninput="inhibPreview()">
   <input type="number" id="inhib_dose" value="0" step="0.05" min="0" max="1"
    oninput="inhibPreview()"></div>
- <div class="ctl"><label>EC50 (0 -&gt; 1) · Hill slope</label>
+ <div class="ctl"><label><span class="plabel">EC50:</span> (0 -&gt; 1) · <span class="plabel">Hill:</span> slope</label>
   <input type="number" id="inhib_ec50" value="0.5" step="0.05" min="0" max="1"
    oninput="inhibPreview()">
   <input type="number" id="inhib_hill" value="2" step="0.5" min="0.1" max="10"
    oninput="inhibPreview()"></div>
- <div class="ctl"><label>Onset delay ms (0 = whole run) · ramp ms
+ <div class="ctl"><label><span class="plabel">Onset:</span> delay ms (0 = whole run) · <span class="plabel">Ramp:</span> ms
   (real onset seconds / washout minutes, time-compressed)</label>
   <input type="number" id="inhib_onset_ms" value="0" step="100" min="0" max="60000">
   <input type="number" id="inhib_ramp_ms" value="250" step="50" min="0" max="60000"></div>
- <div class="ctl"><label>Emax per class (adjustable; negative =
+ <div class="ctl"><label><span class="plabel">Emax:</span> per class (adjustable; negative =
   impact enhanced) ACh · Glu · GABA</label>
   <input type="number" id="inhib_emax_ach" value="0.9" step="0.1"
    oninput="inhibPreview()">
@@ -1843,10 +1845,10 @@ PAGE = r"""<!DOCTYPE html>
    PCI vs dose sweep (11 runs, saved)</button>
   <span class="note" id="dose-sweep-info">current config at
   dose 0, 0.1, … 1.0</span></div>
- <div class="ctl"><label><input type="checkbox" id="save_traces_csv">
+ <div class="ctl"><label><input type="checkbox" id="save_traces_csv"> <span class="plabel">Traces CSV:</span> 
   Also save traces CSV (display resolution, large file)</label></div>
  <h2>Representative runs:</h2>
- <div class="ctl"><label>Preset (fills controls and runs; the setup
+ <div class="ctl"><label><span class="plabel">Preset:</span> (fills controls and runs; the setup
   dashboard's equivalent of the v8 dashboard run drop-down)</label>
   <select id="preset" onchange="runPreset()">
    <option value="">— choose a preset —</option>
@@ -1864,9 +1866,9 @@ PAGE = r"""<!DOCTYPE html>
   1500 -&gt; 2500 ms — same neurons and dose, shifted window, so PCI
   stays comparable with the grid.</p></div>
  <h2>Gain / drive sweep:</h2>
- <div class="ctl"><label>Gain values γ (comma list, 1-8 values)</label>
+ <div class="ctl"><label><span class="plabel">Gain values:</span> γ (comma list, 1-8 values)</label>
   <input type="text" id="sweep-gains" value="10,20,30,60,100"></div>
- <div class="ctl"><label>Drive values (comma list, 1-8 values)</label>
+ <div class="ctl"><label><span class="plabel">Drive values:</span> (comma list, 1-8 values)</label>
   <input type="text" id="sweep-drives" value="2,4,6,10,16"></div>
  <div class="ctl">
   <button id="sweep-btn" onclick="doSweep()">Run sweep</button>
@@ -1921,11 +1923,11 @@ PAGE = r"""<!DOCTYPE html>
    <button onclick="selAll()">all</button>
    <button onclick="selNone()">none</button>
    <label title="Display only — not saved in the run config">
-    Minimum display rate (Hz)
+    <span class="plabel">Min rate:</span> Minimum display rate (Hz)
     <input type="number" id="min-rate" value="1" min="0" step="0.5"
      style="width:64px" oninput="applyDisplaySet()"></label>
    <label title="Display only — not saved in the run config">
-    Display set
+    <span class="plabel">Display set:</span> 
     <select id="display-set" onchange="applyDisplaySet()">
      <option value="above" selected>At/above minimum</option>
      <option value="below">Below minimum</option>
@@ -1941,7 +1943,7 @@ PAGE = r"""<!DOCTYPE html>
   <div style="margin-top:6px">
    <b style="color:#4EC9B0">Population firing rate</b>
    <label title="Trailing running-mean window; display only">
-    window
+    <span class="plabel">Window:</span> 
     <input type="range" id="pop-window" min="0" max="5" step="1"
      value="2" style="width:180px;vertical-align:middle"
      oninput="drawPopRate()">
@@ -2671,11 +2673,11 @@ function channelChanged(){
     ctr.step = coord.type === "circular" ? 5 : 0.25;
     sig.min = 0.1; sig.max = Math.max(hi - lo, 0.1);
     sig.step = coord.type === "circular" ? 5 : 0.25;
-    $("bump-centre-label").textContent = "Bump centre (" + coord.unit +
+    $("bump-centre-label").innerHTML = '<span class="plabel">Bump centre:</span> (' + coord.unit +
       "; valid " + lo + " -> " + hi +
       (name === "hDeltaH bump" ? "; 4.5 = between C4 and C5" : "") +
       "; positions: " + coord.positions_source + ")";
-    $("bump-sigma-label").textContent = "Bump width σ (" + coord.unit +
+    $("bump-sigma-label").innerHTML = '<span class="plabel">Bump width:</span> σ (' + coord.unit +
       "; valid 0.1 -> " + Math.max(hi - lo, 0.1) + ")";
     clampBump();
   }
