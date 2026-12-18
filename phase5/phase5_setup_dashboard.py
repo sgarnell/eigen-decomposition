@@ -1824,9 +1824,26 @@ PAGE = r"""<!DOCTYPE html>
  canvas{display:block;width:100%;background:#1E1E1E}
  details{margin:4px 0} summary{cursor:pointer;color:#D4D4D4;font-size:12.5px}
  .chk label{display:block;font-size:12px;padding:1px 0;cursor:pointer}
- .hist div{padding:4px 6px;border-bottom:1px solid #3A3A3A;cursor:pointer;
+ .hist details.hist-entry{padding:4px 6px;border-bottom:1px solid #3A3A3A;
       font-size:12.5px}
- .hist div:hover{background:#2D2D30}
+ .hist details.hist-entry:hover{background:#2D2D30}
+ .hist details.hist-entry.viewing{outline:1px solid #C586C0;
+      outline-offset:-1px}
+ .hist summary.hist-title{cursor:pointer;color:#D4D4D4;font-weight:bold;
+      line-height:1.45;overflow-wrap:anywhere}
+ .hist summary.hist-title:hover{color:#FFFFFF}
+ .hist .hist-actions{margin:6px 0 4px}
+ .hist .kv{margin:4px 0 6px 14px}
+ .hist .kv-row{display:grid;grid-template-columns:minmax(118px,42%) 1fr;
+      gap:8px;padding:2px 0;border-bottom:1px solid rgba(58,58,58,.55);
+      line-height:1.4}
+ .hist .kv-row:last-child{border-bottom:none}
+ .hist .kv-label{color:#FFD700;font-weight:bold}
+ .hist .kv-value{color:#D4D4D4;overflow-wrap:anywhere}
+ .viewing-banner{margin:2px 0 8px;padding:6px 9px;border:1px solid #C586C0;
+      border-radius:5px;background:rgba(197,134,192,.13);color:#F2D7F1;
+      font-size:13px;font-weight:bold;line-height:1.45;
+      overflow-wrap:anywhere}
  .err{color:#F44747;white-space:pre-wrap}
  .warn{background:#3A2E14;border:1px solid #DCDCAA;color:#DCDCAA;
       border-radius:6px;padding:8px 12px;font-size:12.5px;margin:8px 0}
@@ -2128,7 +2145,7 @@ PAGE = r"""<!DOCTYPE html>
   seed in every cell. Recurring perturbation is refused (PCI n/a).
   Saved as one history record when Save Config is checked.</p></div>
  <h2>Run history:</h2>
- <p class="note">Runs are saved as JSON in output/ beside the script when <b>Save Config</b> (top bar) is checked — uncheck it for exploratory runs that should not clutter this list; saved runs from earlier sessions load here too. <b>View dashboard</b> re-runs that exact config (deterministic, seed included) and shows its full dashboard without saving a duplicate; <b>load config</b> only fills the controls; <b>delete</b> removes
+ <p class="note">Runs are saved as JSON in output/ beside the script when <b>Save Config</b> (top bar) is checked — uncheck it for exploratory runs that should not clutter this list; saved runs from earlier sessions load here too. Each entry is titled by run ID, date/time and PCI — click its triangle to expand the labelled config and headline values. <b>View dashboard</b> re-runs that exact config (deterministic, seed included) and shows its full dashboard without saving a duplicate; <b>load config</b> only fills the controls; <b>delete</b> removes
  the run file (and its traces CSV) after confirmation. Tick runs and
  press <b>combined statistics</b> for the multi-run pairs table.</p>
  <div>
@@ -2142,6 +2159,7 @@ PAGE = r"""<!DOCTYPE html>
  tabindex="0" title="Drag to resize the controls column; double-click to reset its width"></div>
 <div class="main">
  <div class="panel headline-panel"><h2>Headline</h2>
+  <div class="viewing-banner" id="viewing-banner">No run yet</div>
   <div class="cards" id="cards"><p class="note">No run yet — press RUN.
   Defaults reproduce the v8 operating point (gain 20, drive 10).</p></div>
   <p class="note">PCI readout is FIXED for comparability with the v8 grid:
@@ -2742,6 +2760,9 @@ async function doSweep(){
         renderHistory();
       }
     }
+    setViewingBanner(save ?
+      "Current sweep — saved as " + runTitle(data) :
+      "Current sweep (not saved) · " + runTitle(data));
     $("sweep-panel").scrollIntoView({behavior: "smooth"});
   } catch (e) {
     $("run-err").textContent = "Sweep failed: " + e.message;
@@ -3209,6 +3230,11 @@ async function doRun(){
     } else {
       viewing = -1; renderHistory();
     }
+    setViewingBanner(save ?
+      "Current run — saved as " + runTitle(data) :
+      "Current run (not saved) · PCI " +
+      (data.headline.pci === null ? "n/a (recurring)" :
+       data.headline.pci.toFixed(3)));
     renderResults(); renderGrids();
     if (SWEEP) renderSweep(SWEEP);
     $("run-status").textContent = "done in " + data.headline.runtime_s +
@@ -3240,46 +3266,180 @@ function izhDesc(c){
     devs.push("tau_m=" + c.tau_m_ms + "ms");
   return devs.length ? " Izh[" + devs.join(", ") + "]" : "";
 }
-function renderHistory(){
-  $("history").innerHTML = history.map((h, i) => {
-    const c = h.config;
-    if (h.type === "sweep"){
-      const fn = h.saved_to || "";
-      return "<div" + (i === viewing ?
-        " style='outline:1px solid #C586C0'" : "") +
-        "><b>gain/drive sweep</b> γ [" + h.gains.join(",") +
-        "] × drive [" + h.drives.join(",") + "] · Δb " + c.delta_b +
-        " σ<sub>noise</sub> " + c.noise_sigma + " " +
-        (c.channel || c.input_mode || "") + " pert " + pertDesc(c) +
-        inhibDesc(c) + izhDesc(c) + (fn ? " · " + fn : "") +
-        " <button onclick='viewHist(" + i + ")'>view sweep</button>" +
-        " <button onclick='reloadHist(" + i +
-        ")'>load config</button>" +
-        (fn ? " <button class='del' onclick='deleteHist(" + i +
-              ")'>delete</button>" : "") + "</div>";
-    }
-    const fn = h.saved_to || "";
-    return "<div" + (i === viewing ? " style='outline:1px solid #C586C0'" : "") +
-      "><label><input type='checkbox' " +
-      (combineSel.has(fn) ? "checked " : "") +
-      "onchange='toggleCombine(\"" + fn + "\", this.checked)'> combine</label> " +
-      "PCI " + (h.headline.pci === null ? "n/a (recurring)" :
-        h.headline.pci.toFixed(3)) +
-      " · " + ((c.duration_ms || 3000) / 1000) + "s · γ " + c.gain +
-      " drive " + c.drive + " Δb " + c.delta_b +
+const openHist = new Set();
+function escHtml(v){
+  return String(v === null || v === undefined ? "—" : v)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function runIdDate(h){
+  const fn = (h && h.saved_to) || "";
+  const m = fn.match(/^(run-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-\d+)?)\.json$/);
+  if (m) return {id: m[1],
+    when: m[2] + "-" + m[3] + "-" + m[4] + " " + m[5] + ":" + m[6]};
+  return {id: fn ? fn.replace(/\.json$/, "") : "session run",
+          when: "date/time not in filename"};
+}
+function runTitle(h){
+  const r = runIdDate(h);
+  if (h.type === "sweep")
+    return r.id + " · " + r.when + " · gain/drive sweep";
+  const pci = h.headline && h.headline.pci;
+  return r.id + " · " + r.when + " · PCI " +
+    (pci === null || pci === undefined ? "n/a (recurring)" :
+     pci.toFixed(3));
+}
+function setViewingBanner(text){
+  const el = $("viewing-banner");
+  if (el) el.textContent = text;
+}
+function fmtVal(v){
+  if (v === null || v === undefined || v === "") return "—";
+  if (typeof v === "number")
+    return Number.isInteger(v) ? String(v) :
+      String(Math.round(v * 10000) / 10000);
+  if (Array.isArray(v)) return v.join(", ");
+  return String(v);
+}
+function kvRow(label, value){
+  return "<div class='kv-row'><span class='kv-label'>" +
+    escHtml(label) + ":</span><span class='kv-value'>" +
+    escHtml(fmtVal(value)) + "</span></div>";
+}
+function pertParts(c){
+  if (c.pert_type)
+    return [c.pert_type, c.pert_instance || "All"];
+  if (c.pert_mode === "pulse") return ["FB5U", "All"];
+  if (c.pert_mode === "fb4y_single") return ["FB4Y", c.pert_neuron];
+  if (c.pert_mode === "fb4y_all") return ["FB4Y", "All"];
+  return ["none", "All"];
+}
+function configRows(c, isSweep){
+  const pert = pertParts(c);
+  const channel = c.channel || (c.input_mode ?
+    {bump: "hDeltaH bump", flat: "hDeltaH flat",
+     none: "none"}[c.input_mode] : "—");
+  const nChan = Array.isArray(c.channel_neurons) ?
+    c.channel_neurons.length : null;
+  const izh = izhDesc(c).trim().replace(/^Izh\[/, "")
+    .replace(/\]$/, "");
+  const rows = [
+    ["Gain", isSweep ? "varies per cell (base " + fmtVal(c.gain) + ")" :
+      c.gain],
+    ["Drive", isSweep ? "varies per cell (base " + fmtVal(c.drive) + ")" :
+      c.drive],
+    ["Δb", fmtVal(c.delta_b) +
       (c.tone_saturation === "hill" ? "" :
-       " (legacy scale, doubles on load)") +
-      " σ<sub>noise</sub> " + c.noise_sigma + " " +
-      (c.channel || c.input_mode || "") + "/" +
-      c.two_patch + " pert " + pertDesc(c) + inhibDesc(c) +
-      izhDesc(c) +
-      " · " + h.headline.regime +
-      (fn ? " · " + fn : "") +
-      " <button onclick='viewHist(" + i + ")'>view dashboard</button>" +
-      " <button onclick='reloadHist(" + i + ")'>load config</button>" +
-      (fn ? " <button class='del' onclick='deleteHist(" + i +
-            ")'>delete</button>" : "") + "</div>";
-  }).join("") || "<div>no runs yet</div>";
+       " (legacy scale, doubles on load)")],
+    ["Noise σ", c.noise_sigma],
+    ["Seed", c.noise_seed],
+    ["Duration", fmtVal((c.duration_ms || 3000) / 1000) + " s (" +
+      fmtVal(c.duration_ms || 3000) + " ms)" +
+      (isSweep ? "; sweep cells capped at 3000 ms" : "")],
+    ["Channel", channel + (c.channel_profile ?
+      " (" + c.channel_profile +
+      (nChan === null ? "" : ", " + nChan + " neurons") + ")" : "")],
+    ["Bump centre", c.bump_centre],
+    ["Bump width", c.bump_sigma],
+    ["Two-patch", c.two_patch || "off"],
+    ["Perturbation type", pert[0]],
+    ["Perturbation instance", pert[1]],
+    ["Perturbation amplitude", c.pert_amp],
+    ["Perturbation duration", fmtVal(c.pert_dur) + " ms"],
+    ["Recurring", c.recurring ?
+      "yes — on " + fmtVal(c.pert_dur) + " ms / off " +
+      fmtVal(c.off_interval_ms !== undefined ? c.off_interval_ms :
+        (c.interval_ms || 1010) - (c.pert_dur || 10)) + " ms" : "no"],
+    ["Compound", c.inhib_compound || "none"],
+    ["Dose", c.inhib_dose === undefined ? 0 : c.inhib_dose],
+    ["EC50", c.inhib_ec50 === undefined ? 0.5 : c.inhib_ec50],
+    ["Hill", c.inhib_hill === undefined ? 2 : c.inhib_hill],
+    ["Onset", fmtVal(c.inhib_onset_ms || 0) + " ms"],
+    ["Ramp", fmtVal(c.inhib_ramp_ms === undefined ? 250 :
+      c.inhib_ramp_ms) + " ms"],
+    ["Emax ACh/Glu/GABA",
+      [c.inhib_emax_ach, c.inhib_emax_glu, c.inhib_emax_gaba]
+        .map(fmtVal).join(" / ")],
+    ["Izhikevich", izh || "factory RS, all classes"],
+    ["Tau_m", fmtVal(c.tau_m_ms === undefined ? 250 : c.tau_m_ms) +
+      " ms"],
+  ];
+  return rows.map(r => kvRow(r[0], r[1])).join("");
+}
+function headlineRows(h){
+  const hd = h.headline || {};
+  const rows = [
+    ["PCI", hd.pci === null || hd.pci === undefined ?
+      "n/a (recurring)" : hd.pci.toFixed(3)],
+    ["Density p", hd.p === null || hd.p === undefined ? "—" :
+      hd.p.toFixed(4)],
+    ["Phrases c / c_max",
+      hd.c === undefined ? "—" :
+      hd.c + " / " + (hd.c_max === undefined ? "—" :
+        hd.c_max.toFixed(0))],
+    ["Active ≥1 Hz", hd.active_neurons === undefined ? "—" :
+      hd.active_neurons + " / " + (hd.n_neurons || 417)],
+    ["Regime", hd.regime],
+    ["Mean rate", hd.mean_rate === undefined ? "—" :
+      hd.mean_rate.toFixed(2) + " Hz (500 -> 2000 ms)" +
+      (hd.whole_run_mean_rate === undefined ? "" :
+       " / " + hd.whole_run_mean_rate.toFixed(2) + " Hz whole run")],
+    ["Mean coherence", hd.mean_coherence === null ||
+      hd.mean_coherence === undefined ? "—" :
+      hd.mean_coherence.toFixed(3)],
+  ];
+  return rows.map(r => kvRow(r[0], r[1])).join("");
+}
+function sweepRows(h){
+  const pcis = (h.cells || []).map(c => c.pci)
+    .filter(v => v !== null && v !== undefined);
+  const rows = [
+    ["Gain values", (h.gains || []).join(", ")],
+    ["Drive values", (h.drives || []).join(", ")],
+    ["Cells", (h.cells || []).length],
+    ["PCI range", pcis.length ?
+      Math.min(...pcis).toFixed(3) + " -> " +
+      Math.max(...pcis).toFixed(3) : "—"],
+    ["Sweep duration", "3000 ms per cell (capped)"],
+  ];
+  return rows.map(r => kvRow(r[0], r[1])).join("");
+}
+function histEntry(h, i){
+  const c = h.config || {};
+  const fn = h.saved_to || "";
+  const key = fn || ("session-" + i);
+  const isSweep = h.type === "sweep";
+  const actions = "<div class='hist-actions'>" +
+    "<button onclick='viewHist(" + i + ")'>" +
+    (isSweep ? "view sweep" : "view dashboard") + "</button>" +
+    " <button onclick='reloadHist(" + i + ")'>load config</button>" +
+    (fn ? " <button class='del' onclick='deleteHist(" + i +
+          ")'>delete</button>" : "") + "</div>";
+  const combine = isSweep ? "" :
+    "<label onclick='event.stopPropagation()'>" +
+    "<input type='checkbox' " +
+    (combineSel.has(fn) ? "checked " : "") +
+    "onclick='event.stopPropagation()' " +
+    "onchange='toggleCombine(\"" + fn + "\", this.checked)'> " +
+    "combine</label> ";
+  return "<details class='hist-entry" +
+    (i === viewing ? " viewing" : "") + "'" +
+    (openHist.has(key) ? " open" : "") +
+    " ontoggle='histToggled(\"" + key + "\", this.open)'>" +
+    "<summary class='hist-title'>" + combine +
+    escHtml(runTitle(h)) + "</summary>" + actions +
+    "<div class='kv'>" +
+    (isSweep ? sweepRows(h) : headlineRows(h)) +
+    configRows(c, isSweep) +
+    kvRow("File", fn || "not saved") +
+    "</div></details>";
+}
+function histToggled(key, open){
+  if (open) openHist.add(key); else openHist.delete(key);
+}
+function renderHistory(){
+  $("history").innerHTML = history.map((h, i) => histEntry(h, i))
+    .join("") || "<div>no runs yet</div>";
   $("combine-btn").disabled = combineSel.size < 1;
   $("combine-info").textContent = combineSel.size + " run(s) ticked" +
     (combineSel.size === 1 ? " (meaningful from 2)" : "");
@@ -3290,6 +3450,8 @@ function toggleCombine(fn, on){
 }
 async function deleteHist(i){
   const fn = history[i].saved_to;
+  const deletedTitle = runTitle(history[i]);
+  const wasViewing = viewing === i;
   if (!fn) return;
   if (!confirm("Delete " + fn + " (and its traces CSV if present)? " +
                "This cannot be undone.")) return;
@@ -3300,10 +3462,14 @@ async function deleteHist(i){
     const data = await resp.json();
     if (!resp.ok) throw new Error(data.error || resp.status);
     combineSel.delete(fn);
+    openHist.delete(fn);
     history.splice(i, 1);
     if (viewing === i) viewing = -1;
     else if (viewing > i) viewing -= 1;
     renderHistory();
+    if (wasViewing)
+      setViewingBanner("Viewing deleted run: " + deletedTitle +
+        " (file deleted; headline data still in memory)");
     $("run-status").textContent = "deleted " + fn;
   } catch (e) { $("run-err").textContent = "Delete failed: " + e.message; }
 }
@@ -3404,7 +3570,14 @@ function sortPairs(k){
     k === "mean_coherence") ? -1 : 1};
   renderCombined();
 }
-function reloadHist(i){ writeConfig(history[i].config); }
+function reloadHist(i){
+  writeConfig(history[i].config);
+  setViewingBanner("Loaded config from " + runTitle(history[i]) +
+    (RUN ? " — headline still shows the previous run; press RUN"
+         : " — no run yet; press RUN"));
+  $("run-status").textContent = "loaded config from " +
+    (history[i].saved_to || "session run");
+}
 function runPreset(){
   const v = $("preset").value;
   if (!v) return;
@@ -3442,13 +3615,20 @@ async function viewHist(i){
     $("sweep-drives").value = h.drives.join(",");
     sweepCell = -1;
     viewing = i; renderHistory(); renderSweep(h);
+    setViewingBanner("Viewing saved sweep: " + runTitle(h));
     $("run-status").textContent = "viewing sweep " +
       (h.saved_to || "");
     $("sweep-panel").scrollIntoView({behavior: "smooth"});
     return;
   }
   if (h.traces){           // full result already in memory (this session)
-    RUN = h; viewing = i; renderHistory(); renderResults(); renderGrids();
+    RUN = h; viewing = i; renderHistory();
+    setViewingBanner(h.saved_to ?
+      "Viewing saved run: " + runTitle(h) :
+      "Viewing session run (not saved) · PCI " +
+      (h.headline.pci === null ? "n/a (recurring)" :
+       h.headline.pci.toFixed(3)));
+    renderResults(); renderGrids();
     $("run-status").textContent = "viewing " + (h.saved_to || "session run");
     window.scrollTo({top: 0, behavior: "smooth"});
     return;
@@ -3464,7 +3644,9 @@ async function viewHist(i){
     if (!resp.ok) throw new Error(data.error || resp.status);
     data.saved_to = h.saved_to;
     history[i] = data; RUN = data; viewing = i;
-    renderHistory(); renderResults(); renderGrids();
+    renderHistory();
+    setViewingBanner("Viewing saved run: " + runTitle(data));
+    renderResults(); renderGrids();
     $("run-status").textContent = "viewing " + h.saved_to +
       (data.headline.pci === null ?
        " (recurring; PCI n/a)" :
