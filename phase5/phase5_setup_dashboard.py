@@ -1803,6 +1803,15 @@ PAGE = r"""<!DOCTYPE html>
  .run-bar .save-cfg{font-size:12.5px;color:#D4D4D4;cursor:pointer;
       display:inline-flex;align-items:center;gap:5px}
  .run-bar .run-status,.run-bar .err{flex-basis:100%;margin:0}
+ .headline-panel{position:sticky;top:8px;z-index:15;background:#252526;
+      max-height:44vh;overflow:auto;padding:8px 14px;
+      box-shadow:0 8px 16px rgba(0,0,0,.45)}
+ .headline-panel h2{margin:0 0 4px}
+ .headline-panel .cards{gap:6px}
+ .headline-panel .card{padding:5px 10px;min-width:92px}
+ .headline-panel .card .v{font-size:17px}
+ .headline-panel .note{font-size:11px;line-height:1.4;margin:4px 0}
+ .headline-panel canvas{height:46px}
  .cards{display:flex;flex-wrap:wrap;gap:10px}
  .card{background:#1E1E1E;border:1px solid #3A3A3A;border-radius:6px;
       padding:8px 14px;min-width:105px}
@@ -2131,7 +2140,7 @@ PAGE = r"""<!DOCTYPE html>
 <div id="splitter" role="separator" aria-orientation="vertical"
  tabindex="0" title="Drag to resize the controls column; double-click to reset its width"></div>
 <div class="main">
- <div class="panel"><h2 style="margin-top:2px">Headline</h2>
+ <div class="panel headline-panel"><h2>Headline</h2>
   <div class="cards" id="cards"><p class="note">No run yet — press RUN.
   Defaults reproduce the v8 operating point (gain 20, drive 10).</p></div>
   <p class="note">PCI readout is FIXED for comparability with the v8 grid:
