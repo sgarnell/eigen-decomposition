@@ -1299,6 +1299,123 @@ def execute_run(net, cfg, save=True):
     return result
 
 
+def parse_sweep_values(raw, name, hi):
+    """Sweep axis values: list of 1-8 positive numbers, returned
+    sorted unique. Anything else is refused with a named error
+    (impossible-by-design: no silent clamping of a sweep axis)."""
+    if not isinstance(raw, list) or not (1 <= len(raw) <= 8):
+        raise ValueError(
+            f"sweep {name} values must be a list of 1 to 8 numbers")
+    vals = []
+    for v in raw:
+        try:
+            fv = float(v)
+        except (TypeError, ValueError):
+            raise ValueError(
+                f"sweep {name} value {v!r} is not a number")
+        if not (0.0 < fv <= hi):
+            raise ValueError(
+                f"sweep {name} value {fv:g} out of range "
+                f"(must be > 0 and <= {hi:g})")
+        vals.append(fv)
+    vals = sorted(set(vals))
+    return vals
+
+
+def execute_sweep(net, base_raw, gains_raw, drives_raw, save=True):
+    """Gain x drive sweep over the CURRENT base config (Saul
+    2026-12-17): every other control (input channel, perturbation,
+    delta_b, noise, inhibition) is taken from the base config;
+    only gain and drive vary per cell. Duration is capped at
+    3000 ms (PCI windows are anchored 500 -> 2000 / 2000 -> 3000
+    however long the base run), recurring is refused (PCI n/a),
+    and the noise seed is the same in every cell so cells compare
+    like-for-like. Lightweight per cell: no traces/pairs payload,
+    but pair coherence is computed for the v8 regime label."""
+    gains = parse_sweep_values(gains_raw, "gain", 300.0)
+    drives = parse_sweep_values(drives_raw, "drive", 60.0)
+    if len(gains) * len(drives) > 64:
+        raise ValueError("sweep is limited to 64 cells")
+    probe = sanitise_config(base_raw)
+    if probe.get("recurring"):
+        raise ValueError(
+            "gain/drive sweep maps PCI, which is not calculated "
+            "for recurring perturbation (no single response "
+            "window) — turn recurring off")
+    t_start = time.time()
+    cells = []
+    for gain in gains:
+        for drive in drives:
+            cfg = sanitise_config(dict(
+                base_raw, gain=gain, drive=drive,
+                duration_ms=3000.0, recurring=False,
+                save_traces_csv=False))
+            driven, weights = drive_profile(net, cfg)
+            pert = pert_indices(net, cfg)
+            spikes, v_trace, _tone = run_network(
+                net, cfg, driven, weights, pert)
+            rates = np.array([window_rate(sp, *STEADY)
+                              for sp in spikes])
+            rates_whole = np.array([window_rate(sp, 0.0, 3000.0)
+                                    for sp in spikes])
+            mean_rate = float(np.mean(rates))
+            pair_coh = pair_coherences(net, v_trace, window=STEADY)
+            mean_coh = (float(np.mean(pair_coh))
+                        if rates.sum() > 0 else float("nan"))
+            pci = pci_from_trace(net, v_trace)
+            # selected set as the default display selection:
+            # driven + perturbed always, plus whole-run >= 1 Hz
+            selected = sorted(
+                set(driven) | set(pert) |
+                {i for i, r in enumerate(rates_whole) if r >= 1.0})
+            # selected-set population rate, 100 ms bins (Hz/neuron)
+            series = []
+            for b in range(30):
+                t0, t1 = b * 100.0, (b + 1) * 100.0
+                n = sum(int(np.sum((spikes[i] >= t0) &
+                                   (spikes[i] < t1)))
+                        for i in selected)
+                series.append(round(
+                    n / 0.1 / max(1, len(selected)), 3))
+            def sel_rate(t0, t1):
+                if not selected:
+                    return 0.0
+                return float(np.mean(
+                    [window_rate(spikes[i], t0, t1)
+                     for i in selected]))
+            cells.append(dict(
+                gain=gain, drive=drive,
+                pci=pci["pci"], p=pci["p"],
+                active_neurons=int(np.sum(rates >= 1.0)),
+                mean_rate=mean_rate,
+                whole_run_mean_rate=float(np.mean(rates_whole)),
+                mean_coherence=(None if mean_coh != mean_coh
+                                else mean_coh),
+                regime=classify_regime(mean_rate, mean_coh),
+                n_selected=len(selected),
+                rate_series=series,
+                rate_baseline=round(sel_rate(500.0, 2000.0), 3),
+                rate_response=round(sel_rate(2000.0, 3000.0), 3)))
+    result = dict(
+        type="sweep", config=probe, gains=gains, drives=drives,
+        cells=cells, duration_ms=3000.0,
+        runtime_s=round(time.time() - t_start, 2))
+    if not save:
+        result["saved_to"] = None
+        return result
+    os.makedirs(OUTDIR, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    rec_path = os.path.join(OUTDIR, f"run-{stamp}.json")
+    suffix = 1
+    while os.path.exists(rec_path):
+        suffix += 1
+        rec_path = os.path.join(OUTDIR, f"run-{stamp}-{suffix}.json")
+    with open(rec_path, "w") as f:
+        json.dump(result, f, indent=1)
+    result["saved_to"] = os.path.basename(rec_path)
+    return result
+
+
 def run_record(result):
     """Persistency record for one run (output/run-*.json). Stores
     config + headline + per-neuron rates + per-pair coherence and
@@ -1559,6 +1676,17 @@ PAGE = r"""<!DOCTYPE html>
  table.pairs th{cursor:pointer;position:sticky;top:0;background:#252526}
  .hist label{display:inline}
  button.del{color:#F44747}
+ input[type=text]{background:#2D2D30;color:#D4D4D4;
+      border:1px solid #3A3A3A;border-radius:4px;padding:3px 6px;
+      width:190px}
+ table.sweep td{cursor:pointer;min-width:104px;vertical-align:top}
+ table.sweep td.selcell{outline:3px solid #FFFFFF;outline-offset:-3px}
+ table.sweep td.curcell{outline:3px solid #C586C0;outline-offset:-3px}
+ table.sweep canvas{width:100%;height:28px;background:transparent}
+ .sweep-legend{height:10px;border:1px solid #3A3A3A;
+      background:linear-gradient(90deg,rgb(68,1,84),rgb(64,67,135),
+      rgb(38,130,142),rgb(53,183,121),rgb(180,222,44),
+      rgb(253,231,37))}
 </style></head><body>
 <h1 id="top">Phase 5 simulation setup — 417-neuron prepost3 network</h1>
 <p class="note" id="meta-line">loading network…</p>
@@ -1728,6 +1856,20 @@ PAGE = r"""<!DOCTYPE html>
   (setup-dashboard window), not the v8 episode window
   1500 -&gt; 2500 ms — same neurons and dose, shifted window, so PCI
   stays comparable with the grid.</p></div>
+ <h2>Gain / drive sweep</h2>
+ <div class="ctl"><label>Gain values γ (comma list, 1-8 values)</label>
+  <input type="text" id="sweep-gains" value="10,20,30,60,100"></div>
+ <div class="ctl"><label>Drive values (comma list, 1-8 values)</label>
+  <input type="text" id="sweep-drives" value="2,4,6,10,16"></div>
+ <div class="ctl">
+  <button id="sweep-btn" onclick="doSweep()">Run sweep</button>
+  <span class="note" id="sweep-info"></span>
+  <p class="note">Base config = current controls (input channel,
+  perturbation, Δb, noise, inhibition all as set); only gain and
+  drive vary per cell. Sweep duration capped at 3000 ms (PCI
+  windows anchored 500 -&gt; 2000 / 2000 -&gt; 3000 ms); same noise
+  seed in every cell. Recurring perturbation is refused (PCI n/a).
+  Saved as one history record when Save Config is checked.</p></div>
  <h2>Run history</h2>
  <p class="note">Runs are saved as JSON in output/ beside the script when <b>Save Config</b> (top bar) is checked — uncheck it for exploratory runs that should not clutter this list; saved runs from earlier sessions load here too. <b>View dashboard</b> re-runs that exact config (deterministic, seed included) and shows its full dashboard without saving a duplicate; <b>load config</b> only fills the controls; <b>delete</b> removes
  the run file (and its traces CSV) after confirmation. Tick runs and
@@ -1898,9 +2040,21 @@ PAGE = r"""<!DOCTYPE html>
   unsure. Dose normalised 0 -&gt; 1, EC50 in 0 -&gt; 1, Hill curve,
   onset-delay + ramp (declared time compression).</p>
  </details></div>
- <div class="panel"><details open>
-  <summary><b>Regime map + PCI grid</b> (v8 reference sweep, fixed
-  protocol: gain x drive, delta_b = 0, bump, FB5U pulse)</summary>
+ <div class="panel" id="sweep-panel"><h2 style="margin-top:2px">
+  Gain / drive sweep map (current config)</h2>
+  <div id="sweep-body"><p class="note">No sweep yet. Set the
+  controls as you want them, choose gain/drive values in the left
+  panel (above Run history) and press "Run sweep". Each cell:
+  PCI on a fixed 0 -&gt; 0.8 colour scale, active-neuron count,
+  regime, and the selected-set population-rate sparkline
+  (100 ms bins, fixed y scale across cells). Click a cell for
+  detail.</p></div>
+  <div id="sweep-detail"></div>
+ </div>
+ <div class="panel"><details>
+  <summary><b>Regime map + PCI grid — v8 reference only</b> (fixed
+  protocol: gain x drive, delta_b = 0, bump, FB5U pulse, no noise;
+  superseded for exploration by the sweep map above)</summary>
   <p class="note">Left: regime + Spearman(S_post, coherence), real W.
   Right: PCI (ACh readout). Purple outline = cell nearest the current
   run's gain/drive. Reference only — your run may differ in delta_b,
@@ -1933,6 +2087,7 @@ PAGE = r"""<!DOCTYPE html>
 const PALETTE = ["#F44747","#4EC9B0","#569CD6","#DCDCAA","#C586C0","#CE9178",
   "#B5CEA8","#FFD700","#FF8000","#00FFFF","#FF00FF","#9CDCFE"];
 let META = null, RUN = null, selected = new Set(), history = [];
+let SWEEP = null, sweepCell = -1;
 let CHANNELS = [], FAMILIES = [];
 let combineSel = new Set(), COMBINED = null, pairSort = {key:"S_rank",dir:1};
 const REF_GRID = [{"gain": 10.0, "drive": 2.0, "regime": "silent", "pci": 0.0199, "rho": null}, {"gain": 10.0, "drive": 4.0, "regime": "silent", "pci": 0.1907, "rho": 0.09}, {"gain": 10.0, "drive": 6.0, "regime": "silent", "pci": 0.2072, "rho": 0.05}, {"gain": 10.0, "drive": 10.0, "regime": "silent", "pci": 0.1808, "rho": 0.05}, {"gain": 10.0, "drive": 16.0, "regime": "silent", "pci": 0.3563, "rho": 0.06}, {"gain": 20.0, "drive": 2.0, "regime": "silent", "pci": 0.0177, "rho": null}, {"gain": 20.0, "drive": 4.0, "regime": "silent", "pci": 0.1995, "rho": 0.05}, {"gain": 20.0, "drive": 6.0, "regime": "silent", "pci": 0.1543, "rho": 0.06}, {"gain": 20.0, "drive": 10.0, "regime": "silent", "pci": 0.2139, "rho": 0.05}, {"gain": 20.0, "drive": 16.0, "regime": "silent", "pci": 0.3738, "rho": 0.04}, {"gain": 30.0, "drive": 2.0, "regime": "silent", "pci": 0.0175, "rho": null}, {"gain": 30.0, "drive": 4.0, "regime": "silent", "pci": 0.2424, "rho": 0.05}, {"gain": 30.0, "drive": 6.0, "regime": "silent", "pci": 0.2294, "rho": 0.05}, {"gain": 30.0, "drive": 10.0, "regime": "silent", "pci": 0.3117, "rho": 0.05}, {"gain": 30.0, "drive": 16.0, "regime": "silent", "pci": 0.3682, "rho": 0.06}, {"gain": 60.0, "drive": 2.0, "regime": "silent", "pci": 0.0155, "rho": null}, {"gain": 60.0, "drive": 4.0, "regime": "silent", "pci": 0.271, "rho": 0.06}, {"gain": 60.0, "drive": 6.0, "regime": "silent", "pci": 0.2786, "rho": 0.04}, {"gain": 60.0, "drive": 10.0, "regime": "partial", "pci": 0.311, "rho": 0.06}, {"gain": 60.0, "drive": 16.0, "regime": "partial", "pci": 0.351, "rho": 0.07}, {"gain": 100.0, "drive": 2.0, "regime": "silent", "pci": 0.0136, "rho": null}, {"gain": 100.0, "drive": 4.0, "regime": "partial", "pci": 0.3243, "rho": -0.04}, {"gain": 100.0, "drive": 6.0, "regime": "partial", "pci": 0.2597, "rho": 0.0}, {"gain": 100.0, "drive": 10.0, "regime": "partial", "pci": 0.3321, "rho": -0.01}, {"gain": 100.0, "drive": 16.0, "regime": "partial", "pci": 0.347, "rho": 0.01}];
@@ -2203,6 +2358,184 @@ function renderDoseSweep(data){
     ctx.beginPath();
     ctx.arc(X(pt.dose), Y(pt.pci), 4, 0, 7); ctx.fill();
   }
+}
+function parseSweepList(id, name, hi){
+  const txt = $(id).value.trim();
+  const parts = txt.split(",").map(x => x.trim()).filter(x => x !== "");
+  if (parts.length < 1 || parts.length > 8)
+    throw new Error(name + " list needs 1 to 8 comma-separated values");
+  const vals = parts.map(x => {
+    const v = parseFloat(x);
+    if (!isFinite(v) || v <= 0 || v > hi)
+      throw new Error(name + " value '" + x + "' out of range " +
+        "(must be > 0 and <= " + hi + ")");
+    return v;
+  });
+  return [...new Set(vals)].sort((a, b) => a - b);
+}
+function viridisColour(t){
+  t = Math.min(1, Math.max(0, t));
+  const x = t * (VIRIDIS.length - 1), i = Math.min(
+    VIRIDIS.length - 2, Math.floor(x)), f = x - i;
+  const c = VIRIDIS[i].map((v, k) =>
+    Math.round(v + (VIRIDIS[i + 1][k] - v) * f));
+  return "rgb(" + c.join(",") + ")";
+}
+async function doSweep(){
+  const cfg = readConfig();
+  const btn = $("sweep-btn");
+  try {
+    if (cfg.recurring)
+      throw new Error("gain/drive sweep maps PCI, which is not " +
+        "calculated for recurring perturbation — turn recurring off");
+    const gains = parseSweepList("sweep-gains", "gain", 300);
+    const drives = parseSweepList("sweep-drives", "drive", 60);
+    if (gains.length * drives.length > 64)
+      throw new Error("sweep is limited to 64 cells");
+    const save = $("save-config").checked;
+    btn.disabled = true; $("run-err").textContent = "";
+    $("sweep-info").textContent = "running " +
+      (gains.length * drives.length) + " cells (3000 ms each)…";
+    $("sweep-body").innerHTML =
+      "<p class='note'>sweep running…</p>";
+    $("sweep-detail").innerHTML = "";
+    const resp = await fetch("/api/sweep", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({config: cfg, gains: gains,
+        drives: drives, save: save})});
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || resp.status);
+    sweepCell = -1;
+    renderSweep(data);
+    $("sweep-info").textContent = "done in " + data.runtime_s +
+      " s; " + (save ? "saved output/" + data.saved_to :
+      "not saved (Save Config unchecked)");
+    if (save){
+      const hr = await fetch("/api/history");
+      if (hr.ok){
+        history = await hr.json();
+        viewing = history.findIndex(h => h.saved_to === data.saved_to);
+        renderHistory();
+      }
+    }
+    $("sweep-panel").scrollIntoView({behavior: "smooth"});
+  } catch (e) {
+    $("run-err").textContent = "Sweep failed: " + e.message;
+    $("sweep-info").textContent = "sweep failed";
+    if (!SWEEP) $("sweep-body").innerHTML =
+      "<p class='err'>Sweep failed: " + e.message + "</p>";
+  } finally { btn.disabled = false; }
+}
+function drawSpark(cv, series, ymax, colour){
+  const W = cv.clientWidth || 104, H = cv.clientHeight || 28;
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = colour; ctx.lineWidth = 1.5; ctx.beginPath();
+  series.forEach((v, i) => {
+    const x = series.length > 1 ? i / (series.length - 1) * (W - 2) + 1 : 1;
+    const y = H - 2 - (H - 4) * Math.min(1, v / ymax);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  // perturbation onset marker at 2000 ms (bin 20 of 30)
+  ctx.strokeStyle = "rgba(255,255,255,.45)"; ctx.lineWidth = 1;
+  const mx = 20 / (series.length - 1) * (W - 2) + 1;
+  ctx.beginPath(); ctx.moveTo(mx, 0); ctx.lineTo(mx, H); ctx.stroke();
+}
+function renderSweep(data){
+  SWEEP = data;
+  const gainsDesc = [...data.gains].sort((a, b) => b - a);
+  const ymax = Math.max(1, ...data.cells.flatMap(c => c.rate_series));
+  const cur = (RUN && RUN.config) || data.config;
+  const c = data.config;
+  let html = "<p class='note'>Base config: γ/drive vary per cell; " +
+    "Δb " + c.delta_b + ", σ<sub>noise</sub> " + c.noise_sigma +
+    " (seed " + c.noise_seed + ", same every cell), channel " +
+    (c.channel || c.input_mode || "") + ", pert " + pertDesc(c) +
+    inhibDesc(c) + "; duration capped 3000 ms. Cell colour = PCI " +
+    "on a fixed 0 -&gt; 0.8 scale (same colour = same PCI every " +
+    "sweep); sparkline = selected-set population rate, 100 ms " +
+    "bins, fixed y scale 0 -&gt; " + ymax.toFixed(1) +
+    " Hz/neuron across cells, white tick = perturbation onset " +
+    "2000 ms. Purple outline = current run's gain/drive cell.</p>" +
+    "<div class='sweep-legend'></div>" +
+    "<p class='note' style='display:flex;justify-content:space-between'>" +
+    "<span>PCI 0</span><span>0.2</span><span>0.4</span>" +
+    "<span>0.6</span><span>0.8+</span></p>" +
+    "<table class='grid sweep'><tr><th>gain \\ drive</th>" +
+    data.drives.map(d => "<th>" + d + "</th>").join("") + "</tr>";
+  for (const g of gainsDesc){
+    html += "<tr><th>" + g + "</th>";
+    for (const d of data.drives){
+      const idx = data.cells.findIndex(
+        x => x.gain === g && x.drive === d);
+      const cell = data.cells[idx];
+      const fg = cell.pci / 0.8 > 0.55 ? "#10241F" : "#FFFFFF";
+      const isCur = cur && Math.abs(cur.gain - g) < 1e-9 &&
+        Math.abs(cur.drive - d) < 1e-9;
+      html += "<td class='" + (idx === sweepCell ? "selcell" :
+        isCur ? "curcell" : "") + "' style='background:" +
+        viridisColour(cell.pci / 0.8) + ";color:" + fg +
+        "' onclick='selectSweepCell(" + idx + ")' title='gain " +
+        g + ", drive " + d + " — click for detail'>" +
+        "<b>" + cell.pci.toFixed(3) + "</b><br>" +
+        cell.active_neurons + " active · " + cell.regime +
+        "<canvas class='sweep-spark' data-idx='" + idx +
+        "' height='28'></canvas></td>";
+    }
+    html += "</tr>";
+  }
+  html += "</table>";
+  $("sweep-body").innerHTML = html;
+  document.querySelectorAll(".sweep-spark").forEach(cv => {
+    const cell = data.cells[parseInt(cv.dataset.idx, 10)];
+    drawSpark(cv, cell.rate_series, ymax,
+      cell.pci / 0.8 > 0.55 ? "#10241F" : "#FFFFFF");
+  });
+  if (sweepCell >= 0 && sweepCell < data.cells.length)
+    renderSweepDetail();
+  else $("sweep-detail").innerHTML =
+    "<p class='note'>Click a cell for its rate line and detail.</p>";
+}
+function selectSweepCell(idx){
+  sweepCell = idx;
+  renderSweep(SWEEP);
+}
+function renderSweepDetail(){
+  const cell = SWEEP.cells[sweepCell];
+  const ymax = Math.max(1, ...SWEEP.cells.flatMap(c => c.rate_series));
+  $("sweep-detail").innerHTML =
+    "<p><b>Cell gain " + cell.gain + ", drive " + cell.drive +
+    "</b> — PCI " + cell.pci.toFixed(3) + " (density p " +
+    cell.p.toFixed(4) + "), " + cell.active_neurons +
+    " active ≥1 Hz (steady window), regime " + cell.regime +
+    ", mean rate " + cell.mean_rate.toFixed(2) +
+    " Hz/neuron (500 -&gt; 2000 ms). Selected set (" +
+    cell.n_selected + " neurons): baseline 500 -&gt; 2000 ms " +
+    cell.rate_baseline.toFixed(2) + " Hz/neuron, response " +
+    "2000 -&gt; 3000 ms " + cell.rate_response.toFixed(2) +
+    " Hz/neuron.</p>" +
+    "<canvas id='sweep-detail-canvas' height='120'></canvas>" +
+    "<p class='note'>Selected-set population rate, 100 ms bins, " +
+    "y scale 0 -&gt; " + ymax.toFixed(1) +
+    " Hz/neuron (same fixed scale as the sparklines); white tick " +
+    "= perturbation onset 2000 ms.</p>" +
+    "<button onclick='loadSweepCell()'>load cell config " +
+    "(base config at gain " + cell.gain + ", drive " + cell.drive +
+    ")</button>";
+  drawSpark($("sweep-detail-canvas"), cell.rate_series, ymax,
+    "#4EC9B0");
+}
+function loadSweepCell(){
+  const cell = SWEEP.cells[sweepCell];
+  writeConfig(SWEEP.config);
+  $("gain").value = cell.gain; $("gain-r").value = cell.gain;
+  $("drive").value = cell.drive; $("drive-r").value = cell.drive;
+  $("run-status").textContent = "loaded sweep cell config: gain " +
+    cell.gain + ", drive " + cell.drive +
+    " (press RUN for the full dashboard)";
+  window.scrollTo({top: 0, behavior: "smooth"});
 }
 const MONO_CLASSES = ["dopamine", "serotonin", "octopamine"];
 function pertFamily(type){
@@ -2550,6 +2883,7 @@ async function doRun(){
       viewing = -1; renderHistory();
     }
     renderResults(); renderGrids();
+    if (SWEEP) renderSweep(SWEEP);
     $("run-status").textContent = "done in " + data.headline.runtime_s +
       " s; " + (save ?
         "saved output/" + data.saved_to +
@@ -2565,6 +2899,21 @@ let viewing = -1;
 function renderHistory(){
   $("history").innerHTML = history.map((h, i) => {
     const c = h.config;
+    if (h.type === "sweep"){
+      const fn = h.saved_to || "";
+      return "<div" + (i === viewing ?
+        " style='outline:1px solid #C586C0'" : "") +
+        "><b>gain/drive sweep</b> γ [" + h.gains.join(",") +
+        "] × drive [" + h.drives.join(",") + "] · Δb " + c.delta_b +
+        " σ<sub>noise</sub> " + c.noise_sigma + " " +
+        (c.channel || c.input_mode || "") + " pert " + pertDesc(c) +
+        inhibDesc(c) + (fn ? " · " + fn : "") +
+        " <button onclick='viewHist(" + i + ")'>view sweep</button>" +
+        " <button onclick='reloadHist(" + i +
+        ")'>load config</button>" +
+        (fn ? " <button class='del' onclick='deleteHist(" + i +
+              ")'>delete</button>" : "") + "</div>";
+    }
     const fn = h.saved_to || "";
     return "<div" + (i === viewing ? " style='outline:1px solid #C586C0'" : "") +
       "><label><input type='checkbox' " +
@@ -2743,6 +3092,16 @@ function runPreset(){
 async function viewHist(i){
   const h = history[i];
   writeConfig(h.config);
+  if (h.type === "sweep"){
+    $("sweep-gains").value = h.gains.join(",");
+    $("sweep-drives").value = h.drives.join(",");
+    sweepCell = -1;
+    viewing = i; renderHistory(); renderSweep(h);
+    $("run-status").textContent = "viewing sweep " +
+      (h.saved_to || "");
+    $("sweep-panel").scrollIntoView({behavior: "smooth"});
+    return;
+  }
   if (h.traces){           // full result already in memory (this session)
     RUN = h; viewing = i; renderHistory(); renderResults(); renderGrids();
     $("run-status").textContent = "viewing " + (h.saved_to || "session run");
@@ -3541,7 +3900,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path not in ("/api/run", "/api/combine", "/api/delete",
                              "/api/channels/add",
                              "/api/channels/delete",
-                             "/api/dose_sweep"):
+                             "/api/dose_sweep", "/api/sweep"):
             self._send(404, json.dumps({"error": "not found: " + self.path}))
             return
         if STATE["error"]:
@@ -3626,6 +3985,16 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 missing = [f for f in files
                            if not os.path.isfile(os.path.join(OUTDIR, f))]
+                if not missing:
+                    for f in files:
+                        with open(os.path.join(OUTDIR, f)) as fh:
+                            if json.load(fh).get("type") == "sweep":
+                                self._send(400, json.dumps(
+                                    {"error": f + " is a gain/drive "
+                                     "sweep record, not a run — it "
+                                     "cannot enter combined "
+                                     "statistics"}))
+                                return
                 if missing:
                     self._send(404, json.dumps(
                         {"error": "no such run file(s): "
@@ -3633,6 +4002,23 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 self._send(200, json.dumps(
                     combine_runs(STATE["net"], files)))
+                return
+            if self.path == "/api/sweep":
+                base = raw.get("config", {}) if isinstance(
+                    raw, dict) else {}
+                try:
+                    result = execute_sweep(
+                        STATE["net"], base,
+                        raw.get("gains") if isinstance(raw, dict)
+                        else None,
+                        raw.get("drives") if isinstance(raw, dict)
+                        else None,
+                        save=bool(raw.get("save", True))
+                        if isinstance(raw, dict) else True)
+                except ValueError as exc:
+                    self._send(400, json.dumps({"error": str(exc)}))
+                    return
+                self._send(200, json.dumps(result))
                 return
             if self.path == "/api/dose_sweep":
                 base = raw.get("config", raw) if isinstance(
