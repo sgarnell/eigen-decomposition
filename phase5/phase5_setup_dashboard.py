@@ -1638,6 +1638,13 @@ PAGE = r"""<!DOCTYPE html>
  button.run{background:#0E639C;color:#FFFFFF;font-size:15px;
       padding:8px 26px;border:none}
  button.run:disabled{background:#3A3A3A;color:#9A9A9A}
+ button#sweep-btn{background:#FF8C00;color:#1E1E1E;font-weight:bold;
+      font-size:14px;padding:7px 20px;border:none}
+ button#sweep-btn:hover{background:#FFA500}
+ button#sweep-btn:disabled{background:#3A3A3A;color:#9A9A9A}
+ button#dose-sweep-btn{border:1px solid #4EC9B0;color:#4EC9B0;
+      font-weight:bold}
+ .side h2{color:#FFD700;font-weight:bold}
  .run-bar{position:sticky;top:-12px;z-index:20;background:#252526;
       margin:-12px -16px 10px;padding:10px 16px;
       border-bottom:1px solid #3A3A3A;border-radius:6px 6px 0 0;
@@ -1656,7 +1663,7 @@ PAGE = r"""<!DOCTYPE html>
  td,th{padding:2px 10px 2px 0;text-align:right}
  th{color:#DCDCAA} td:first-child,th:first-child{text-align:left}
  canvas{display:block;width:100%;background:#1E1E1E}
- details{margin:4px 0} summary{cursor:pointer;color:#DCDCAA;font-size:12.5px}
+ details{margin:4px 0} summary{cursor:pointer;color:#FFD700;font-weight:bold;font-size:12.5px}
  .chk label{display:block;font-size:12px;padding:1px 0;cursor:pointer}
  .hist div{padding:4px 6px;border-bottom:1px solid #3A3A3A;cursor:pointer;
       font-size:12.5px}
@@ -1701,7 +1708,7 @@ PAGE = r"""<!DOCTYPE html>
   <p class="note run-status" id="run-status"></p>
   <p class="err" id="run-err"></p>
  </div>
- <h2 style="margin-top:2px">Controls (all declared)</h2>
+ <h2 style="margin-top:2px">Controls: (all declared)</h2>
  <div class="ctl"><label>Coupling gain γ (1 -&gt; 150)</label>
   <input type="range" id="gain-r" min="1" max="150" step="1" value="20">
   <input type="number" id="gain" value="20" step="1"></div>
@@ -1733,14 +1740,14 @@ PAGE = r"""<!DOCTYPE html>
   <input type="number" id="duration_ms" value="3000" step="1000"
    min="3000" max="60000" onchange="durationChanged()">
   <p class="note" id="duration-note"></p></div>
- <h2>Input channel (tonic, whole run)</h2>
+ <h2>Input channel: (tonic, whole run)</h2>
  <div class="ctl"><label>Channel (explicit neuron list from
   input_channels.json; runs never parse names)</label>
   <select id="channel" onchange="channelChanged()"></select>
   <button class="del" onclick="deleteChannel()">delete channel</button>
   <p class="note" id="channel-info"></p></div>
  <div class="ctl"><details>
-  <summary><b>Dataset browser</b> (read-only discovery; parser rules
+  <summary><b>Dataset browser:</b> (read-only discovery; parser rules
   group names into families — adding a channel resolves the explicit
   list once and writes it to input_channels.json)</summary>
   <p class="note">Bump profile: column tags (_C&lt;n&gt;_) give
@@ -1772,7 +1779,7 @@ PAGE = r"""<!DOCTYPE html>
   channel's declared coordinate range — off-array values cannot
   be entered.</p></div>
  </div>
- <h2>Perturbation (starts 2000 ms, fixed)</h2>
+ <h2>Perturbation: (starts 2000 ms, fixed)</h2>
  <div class="ctl"><label>Cell type (families in the loaded dataset)</label>
   <select id="pert_type" onchange="pertTypeChanged(true)"></select></div>
  <div class="ctl"><label>Instance</label>
@@ -1796,7 +1803,7 @@ PAGE = r"""<!DOCTYPE html>
   on/off until run end; PCI is NOT calculated (no single
   response window) — readout is entrainment/following in traces,
   raster, rates and coherence.</p></div>
- <h2>Inhibition (anesthetic) [16]</h2>
+ <h2>Inhibition: (anesthetic) [16]</h2>
  <div class="ctl"><label>Compound (impact factor per transmitter
   class; W untouched, monoamine release unscaled)</label>
   <select id="inhib_compound" onchange="compoundChanged()">
@@ -1838,7 +1845,7 @@ PAGE = r"""<!DOCTYPE html>
   dose 0, 0.1, … 1.0</span></div>
  <div class="ctl"><label><input type="checkbox" id="save_traces_csv">
   Also save traces CSV (display resolution, large file)</label></div>
- <h2>Representative runs</h2>
+ <h2>Representative runs:</h2>
  <div class="ctl"><label>Preset (fills controls and runs; the setup
   dashboard's equivalent of the v8 dashboard run drop-down)</label>
   <select id="preset" onchange="runPreset()">
@@ -1856,7 +1863,7 @@ PAGE = r"""<!DOCTYPE html>
   (setup-dashboard window), not the v8 episode window
   1500 -&gt; 2500 ms — same neurons and dose, shifted window, so PCI
   stays comparable with the grid.</p></div>
- <h2>Gain / drive sweep</h2>
+ <h2>Gain / drive sweep:</h2>
  <div class="ctl"><label>Gain values γ (comma list, 1-8 values)</label>
   <input type="text" id="sweep-gains" value="10,20,30,60,100"></div>
  <div class="ctl"><label>Drive values (comma list, 1-8 values)</label>
@@ -1870,7 +1877,7 @@ PAGE = r"""<!DOCTYPE html>
   windows anchored 500 -&gt; 2000 / 2000 -&gt; 3000 ms); same noise
   seed in every cell. Recurring perturbation is refused (PCI n/a).
   Saved as one history record when Save Config is checked.</p></div>
- <h2>Run history</h2>
+ <h2>Run history:</h2>
  <p class="note">Runs are saved as JSON in output/ beside the script when <b>Save Config</b> (top bar) is checked — uncheck it for exploratory runs that should not clutter this list; saved runs from earlier sessions load here too. <b>View dashboard</b> re-runs that exact config (deterministic, seed included) and shows its full dashboard without saving a duplicate; <b>load config</b> only fills the controls; <b>delete</b> removes
  the run file (and its traces CSV) after confirmation. Tick runs and
  press <b>combined statistics</b> for the multi-run pairs table.</p>
