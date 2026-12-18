@@ -1888,7 +1888,7 @@ PAGE = r"""<!DOCTYPE html>
   proportions, each scaled by its class impact factor, monoamine
   spared [16] — noise substitutes background synaptic
   bombardment; since 2026-12-17)</label>
-  <input type="number" id="noise_sigma" value="0" step="0.5" min="0"
+  <input type="number" id="noise_sigma" value="0" step="0.1" min="0"
    oninput="inhibPreview()">
   <span class="plabel">Seed:</span> <input type="number" id="noise_seed" value="1" step="1">
   <p class="note" id="noise-eff-note"></p></div>
