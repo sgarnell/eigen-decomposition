@@ -1753,9 +1753,23 @@ PAGE = r"""<!DOCTYPE html>
       margin:14px 0 6px}
  .panel{background:#252526;border:1px solid #3A3A3A;border-radius:6px;
         padding:12px 16px;margin:12px 0}
- .cols{display:flex;gap:14px;align-items:flex-start}
- .side{flex:0 0 330px;max-height:92vh;overflow:auto}
+ .cols{display:flex;gap:4px;align-items:flex-start}
+ .side{flex:0 0 var(--side-w,362px);box-sizing:border-box;
+      max-height:92vh;overflow:auto}
  .main{flex:1 1 auto;min-width:0}
+ #splitter{flex:0 0 12px;align-self:stretch;cursor:col-resize;
+      border-radius:4px;position:relative;touch-action:none;
+      outline:none}
+ #splitter::after{content:"⋮";position:sticky;top:46vh;display:block;
+      text-align:center;color:#6A6A6A;font-size:18px;line-height:1}
+ #splitter:hover,#splitter:focus-visible,#splitter.dragging{
+      background:#3A3A3A}
+ #splitter:hover::after,#splitter:focus-visible::after,
+ #splitter.dragging::after{color:#FFD700}
+ body.side-dragging{cursor:col-resize;user-select:none}
+ table.izh td,table.izh th{padding-right:6px}
+ table.izh input[type=number]{box-sizing:border-box}
+ table.izh select{box-sizing:border-box;max-width:92px}
  .note{color:#9A9A9A;font-size:12px;line-height:1.5}
  label{font-size:12.5px}
  .ctl{margin:8px 0}
@@ -1989,7 +2003,7 @@ PAGE = r"""<!DOCTYPE html>
   b<sub>eff</sub> = b<sub>class</sub> + Δb·occupancy [6][17].</p>
  <p class="note" id="izh-default-note">Active defaults: factory RS
   + tau_m 250 ms.</p>
- <table><tr><th></th><th>preset</th><th>a</th><th>b</th><th>c</th>
+ <table class="izh"><tr><th></th><th>preset</th><th>a</th><th>b</th><th>c</th>
   <th>d</th></tr>
   <tr><td><span class="plabel">ACh:</span></td>
    <td><select id="izh-acetylcholine-preset" onchange="izhPreset('acetylcholine')">
@@ -2114,6 +2128,8 @@ PAGE = r"""<!DOCTYPE html>
  </div>
  <div class="hist" id="history"></div>
 </div>
+<div id="splitter" role="separator" aria-orientation="vertical"
+ tabindex="0" title="Drag to resize the controls column; double-click to reset its width"></div>
 <div class="main">
  <div class="panel"><h2 style="margin-top:2px">Headline</h2>
   <div class="cards" id="cards"><p class="note">No run yet — press RUN.
@@ -4142,6 +4158,73 @@ async function init(){
   } catch (e) { /* history is a convenience, never block the dashboard */ }
 }
 window.addEventListener("resize", () => { drawAll(); drawStrip(); });
+
+// Draggable controls-column splitter: width is a UI preference only
+// (localStorage), never part of a run config. Double-click resets.
+const SIDE_W_KEY = "phase5-side-width", SIDE_W_DEFAULT = 362;
+let sideResizeQueued = false;
+function clampSideWidth(w){
+  const cols = document.querySelector(".cols");
+  let max = Math.floor(window.innerWidth * 0.6);
+  if (cols) max = Math.min(max, cols.clientWidth - 320);
+  return Math.round(Math.max(300, Math.min(Math.max(300, max), w)));
+}
+function setSideWidth(w, save){
+  const clamped = clampSideWidth(w);
+  document.documentElement.style.setProperty("--side-w", clamped + "px");
+  if (save){
+    try { localStorage.setItem(SIDE_W_KEY, String(clamped)); }
+    catch (e) { /* preference only; dragging still works */ }
+  }
+  if (!sideResizeQueued){
+    sideResizeQueued = true;
+    requestAnimationFrame(() => {
+      sideResizeQueued = false;
+      window.dispatchEvent(new Event("resize"));
+    });
+  }
+  return clamped;
+}
+(function initSplitter(){
+  const splitter = $("splitter"), side = document.querySelector(".side");
+  if (!splitter || !side) return;
+  let saved = NaN;
+  try { saved = parseFloat(localStorage.getItem(SIDE_W_KEY)); }
+  catch (e) { /* preference only */ }
+  if (isFinite(saved)) setSideWidth(saved, false);
+  let drag = null;
+  splitter.addEventListener("pointerdown", e => {
+    drag = {x: e.clientX, w: side.getBoundingClientRect().width};
+    splitter.setPointerCapture(e.pointerId);
+    splitter.classList.add("dragging");
+    document.body.classList.add("side-dragging");
+    e.preventDefault();
+  });
+  splitter.addEventListener("pointermove", e => {
+    if (drag) setSideWidth(drag.w + (e.clientX - drag.x), false);
+  });
+  const endDrag = e => {
+    if (!drag) return;
+    drag = null;
+    splitter.classList.remove("dragging");
+    document.body.classList.remove("side-dragging");
+    setSideWidth(side.getBoundingClientRect().width, true);
+  };
+  splitter.addEventListener("pointerup", endDrag);
+  splitter.addEventListener("pointercancel", endDrag);
+  splitter.addEventListener("dblclick", () => {
+    try { localStorage.removeItem(SIDE_W_KEY); } catch (e) {}
+    setSideWidth(SIDE_W_DEFAULT, false);
+  });
+  splitter.addEventListener("keydown", e => {
+    const step = e.shiftKey ? 50 : 10;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight"){
+      setSideWidth(side.getBoundingClientRect().width +
+        (e.key === "ArrowRight" ? step : -step), true);
+      e.preventDefault();
+    }
+  });
+})();
 init();
 </script></body></html>
 """
