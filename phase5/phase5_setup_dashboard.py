@@ -18,18 +18,18 @@ DATA FILES NEEDED (not embedded in this script):
     parsed_graph.json       (417-neuron prepost3 parsed graph)
     transmitters_417.json   (transmitter label per neuron)
 Optional, for the 3D active-neuron panel (hemibrain skeletons):
-    raw_coordinates/hemibrain_coordinates_417.json.gz
-                            (a raw_coordinates/ folder beside this
-                            script — future coordinate files, e.g. a
-                            synapse point cloud, go there too. The
-                            .gz is used as-is, no unpacking; any
-                            *.json.gz or *.json name in that folder
-                            is accepted, exact name preferred. Also
-                            searched: beside this script, then
-                            raw_coordinates/ in --data-dir, then
-                            --data-dir. If absent the panel says
-                            exactly where to put it — never a
-                            silent blank)
+    data/raw_coordinates/hemibrain_coordinates_417.json.gz
+                            (in the repo data/ folder — future
+                            coordinate files, e.g. a synapse point
+                            cloud, go there too. The .gz is used
+                            as-is, no unpacking; any *.json.gz or
+                            *.json name in that folder is accepted,
+                            exact name preferred. Also searched:
+                            ./data/raw_coordinates/, raw_coordinates/
+                            beside this script, beside this script,
+                            then --data-dir variants. If absent the
+                            panel says exactly where to put it —
+                            never a silent blank)
 Point the script at the dataset FOLDER and it picks the files itself:
     python phase5_setup_dashboard.py --data-dir <folder>
     (e.g. the hDeltaA_hDeltaH_hDeltaI_prepost3_merged_all pipeline
@@ -1771,13 +1771,15 @@ _MORPHOLOGY_CACHE = {"key": None, "payload": None}
 
 
 def morphology_search_paths():
-    """raw_coordinates/ beside the script first (Saul, 2026-12-19:
-    one tidy folder for coordinate files, synapse point cloud to
-    come), then beside the script, then raw_coordinates/ in
-    --data-dir, then --data-dir. Inside raw_coordinates/ any
-    *.json.gz / *.json name is accepted (exact name first), so
-    renaming the file is fine."""
-    folders = [os.path.join(HERE, "raw_coordinates"), HERE]
+    """data/raw_coordinates/ first (Saul, 2026-12-19: coordinate
+    files live in the repo data/ folder, synapse point cloud to
+    come), then ./data/raw_coordinates/, raw_coordinates/ beside
+    the script, beside the script, then --data-dir variants.
+    Inside raw_coordinates/ any *.json.gz / *.json name is
+    accepted (exact name first), so renaming the file is fine."""
+    folders = [os.path.join(HERE, "..", "data", "raw_coordinates"),
+               os.path.join(HERE, "data", "raw_coordinates"),
+               os.path.join(HERE, "raw_coordinates"), HERE]
     if DATA_DIR:
         folders += [os.path.join(DATA_DIR, "raw_coordinates"),
                     DATA_DIR]
@@ -1816,8 +1818,8 @@ def morphology_payload(names):
             instruction=(
                 "Morphology file not found. Place the .gz file "
                 "(no unpacking needed; any *.json.gz name works) "
-                "in a raw_coordinates/ folder beside "
-                "phase5_setup_dashboard.py (the phase5/ folder) "
+                "in data/raw_coordinates/ (the repo data/ "
+                "folder) "
                 "and restart the dashboard. Looked in: "
                 + "; ".join(searched)))
     st = os.stat(path)
