@@ -17,6 +17,19 @@ Dependencies: numpy + Python standard library only. No pip installs.
 DATA FILES NEEDED (not embedded in this script):
     parsed_graph.json       (417-neuron prepost3 parsed graph)
     transmitters_417.json   (transmitter label per neuron)
+Optional, for the 3D active-neuron panel (hemibrain skeletons):
+    raw_coordinates/hemibrain_coordinates_417.json.gz
+                            (a raw_coordinates/ folder beside this
+                            script — future coordinate files, e.g. a
+                            synapse point cloud, go there too. The
+                            .gz is used as-is, no unpacking; any
+                            *.json.gz or *.json name in that folder
+                            is accepted, exact name preferred. Also
+                            searched: beside this script, then
+                            raw_coordinates/ in --data-dir, then
+                            --data-dir. If absent the panel says
+                            exactly where to put it — never a
+                            silent blank)
 Point the script at the dataset FOLDER and it picks the files itself:
     python phase5_setup_dashboard.py --data-dir <folder>
     (e.g. the hDeltaA_hDeltaH_hDeltaI_prepost3_merged_all pipeline
@@ -79,6 +92,8 @@ to sim ms). Monoamine release NOT affected (tone/delta_b
 unscaled). Driven input current scaled per driven neuron's class.
 """
 import argparse
+import base64
+import gzip
 import json
 import math
 import os
@@ -87,6 +102,7 @@ import sys
 import threading
 import time
 import webbrowser
+from array import array
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import numpy as np
@@ -1741,6 +1757,156 @@ def combine_runs(net, files):
         scope=scope, rows=rows)
 
 
+
+# --------------------------------------- hemibrain morphology (3D panel)
+# Saul, 2026-12-18/19: rotatable 3D view of the 417 hemibrain
+# skeletons, coloured by whole-run firing rate. Display only — no
+# simulation, PCI or saved-run behaviour depends on this. The
+# coordinates file is NOT embedded (binary .gz cannot travel with
+# the script through the text-only repo push): it is searched
+# beside this script first, then in the --data-dir folder, and the
+# panel states that placement step plainly when it is absent.
+MORPHOLOGY_FILENAME = "hemibrain_coordinates_417.json.gz"
+_MORPHOLOGY_CACHE = {"key": None, "payload": None}
+
+
+def morphology_search_paths():
+    """raw_coordinates/ beside the script first (Saul, 2026-12-19:
+    one tidy folder for coordinate files, synapse point cloud to
+    come), then beside the script, then raw_coordinates/ in
+    --data-dir, then --data-dir. Inside raw_coordinates/ any
+    *.json.gz / *.json name is accepted (exact name first), so
+    renaming the file is fine."""
+    folders = [os.path.join(HERE, "raw_coordinates"), HERE]
+    if DATA_DIR:
+        folders += [os.path.join(DATA_DIR, "raw_coordinates"),
+                    DATA_DIR]
+    out = []
+    for d in folders:
+        exact = os.path.normpath(os.path.join(d, MORPHOLOGY_FILENAME))
+        cands = [exact]
+        if os.path.basename(d) == "raw_coordinates" and os.path.isdir(d):
+            for fn in sorted(os.listdir(d)):
+                if fn.endswith((".json.gz", ".json")):
+                    cands.append(os.path.normpath(os.path.join(d, fn)))
+        for cand in cands:
+            if cand not in out:
+                out.append(cand)
+    return out
+
+
+def morphology_payload(names):
+    """Compact line-segment geometry in dataset (META.names) order.
+
+    Returns positions (Float32, centred on the bounds midrange, as
+    in the approved WebGL sample) and a per-vertex neuron index
+    (Uint16), both base64 — the client builds colours per run and
+    uploads geometry once. Parent pointers in the file are 1-based
+    SWC style (-1 = root); a segment joins each point to its
+    parent. Missing neurons are named, never silently dropped;
+    extra file entries not in the dataset are reported too.
+    """
+    searched = morphology_search_paths()
+    path = next((c for c in searched if os.path.isfile(c)), None)
+    if path is None:
+        return dict(
+            found=False, filename=MORPHOLOGY_FILENAME,
+            searched=searched, matched=0, n_neurons=len(names),
+            missing=list(names), extra=[],
+            instruction=(
+                "Morphology file not found. Place the .gz file "
+                "(no unpacking needed; any *.json.gz name works) "
+                "in a raw_coordinates/ folder beside "
+                "phase5_setup_dashboard.py (the phase5/ folder) "
+                "and restart the dashboard. Looked in: "
+                + "; ".join(searched)))
+    st = os.stat(path)
+    key = (path, st.st_mtime_ns, st.st_size, tuple(names))
+    if _MORPHOLOGY_CACHE["key"] == key:
+        return _MORPHOLOGY_CACHE["payload"]
+    try:
+        opener = gzip.open if path.endswith(".gz") else open
+        with opener(path, "rt") as f:
+            raw = json.load(f)
+        neurons = raw["neurons"]
+        if not isinstance(neurons, dict):
+            raise ValueError("'neurons' is not an object")
+    except Exception as exc:
+        return dict(
+            found=False, filename=MORPHOLOGY_FILENAME,
+            searched=searched, matched=0, n_neurons=len(names),
+            missing=list(names), extra=[],
+            instruction=(
+                "Morphology file found at " + path
+                + " but could not be read (" + type(exc).__name__
+                + ": " + str(exc) + "). Replace it with a valid "
+                + MORPHOLOGY_FILENAME + " beside "
+                "phase5_setup_dashboard.py (the phase5/ folder) "
+                "and restart the dashboard."))
+    missing = [nm for nm in names if nm not in neurons]
+    extra = sorted(nm for nm in neurons if nm not in set(names))
+    # centre on the bounds midrange over matched neurons (matches
+    # the approved sample's framing)
+    lo = [float("inf")] * 3
+    hi = [float("-inf")] * 3
+    n_points = 0
+    point_counts = []
+    for nm in names:
+        rec = neurons.get(nm)
+        if not rec:
+            continue
+        pts = rec.get("points") or []
+        point_counts.append(len(pts))
+        n_points += len(pts)
+        for pt in pts:
+            for k in range(3):
+                if pt[k] < lo[k]:
+                    lo[k] = pt[k]
+                if pt[k] > hi[k]:
+                    hi[k] = pt[k]
+    centre = [(lo[k] + hi[k]) / 2.0 if point_counts else 0.0
+              for k in range(3)]
+    positions = array("f")
+    neuron_index = array("H")
+    n_segments = 0
+    for i, nm in enumerate(names):
+        rec = neurons.get(nm)
+        if not rec:
+            continue
+        pts = rec.get("points") or []
+        parents = rec.get("parent") or []
+        for j, parent in enumerate(parents):
+            # parent is 1-based; -1 (or 0) = root, no segment
+            if parent and 1 <= parent <= len(pts) and j < len(pts):
+                a = pts[parent - 1]
+                b = pts[j]
+                positions.extend((a[0] - centre[0],
+                                  a[1] - centre[1],
+                                  a[2] - centre[2],
+                                  b[0] - centre[0],
+                                  b[1] - centre[1],
+                                  b[2] - centre[2]))
+                neuron_index.extend((i, i))
+                n_segments += 1
+    point_counts.sort()
+    median_points = (point_counts[len(point_counts) // 2]
+                     if point_counts else 0)
+    payload = dict(
+        found=True, filename=os.path.basename(path), path=path,
+        matched=len(names) - len(missing), n_neurons=len(names),
+        missing=missing, extra=extra, names=list(names),
+        n_points=n_points, median_points=median_points,
+        n_segments=n_segments, n_vertices=len(neuron_index),
+        centre=[round(c, 2) for c in centre],
+        positions_b64=base64.b64encode(
+            positions.tobytes()).decode("ascii"),
+        neuron_index_b64=base64.b64encode(
+            neuron_index.tobytes()).decode("ascii"))
+    _MORPHOLOGY_CACHE["key"] = key
+    _MORPHOLOGY_CACHE["payload"] = payload
+    return payload
+
+
 # -------------------------------------------------------------------- page
 PAGE = r"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
@@ -1822,6 +1988,12 @@ PAGE = r"""<!DOCTYPE html>
  td,th{padding:2px 10px 2px 0;text-align:right}
  th{color:#DCDCAA} td:first-child,th:first-child{text-align:left}
  canvas{display:block;width:100%;background:#1E1E1E}
+ #morph-canvas{height:520px;cursor:grab;touch-action:none}
+ #morph-canvas:active{cursor:grabbing}
+ button#morph-reset{border:1px solid #4EC9B0;color:#4EC9B0;
+      font-weight:bold}
+ .morph-legend span{display:inline-block;margin:0 10px 2px 0;
+      font-size:12px}
  details{margin:4px 0} summary{cursor:pointer;color:#D4D4D4;font-size:12.5px}
  .chk label{display:block;font-size:12px;padding:1px 0;cursor:pointer}
  .hist details.hist-entry{padding:4px 6px;border-bottom:1px solid #3A3A3A;
@@ -2175,6 +2347,51 @@ PAGE = r"""<!DOCTYPE html>
   <p class="note">PCI context (v8 grid): drive-2 collapse ≈ 0.02 at every
   gain; high-drive plateau ≈ 0.35; peak cell 0.374 (gain 20, drive 16)
   is a plateau, not a special point. PCI tracks drive more than regime.</p>
+ </div>
+ <div class="panel" id="morph-panel"><details id="morph-details" open>
+  <summary style="color:#4EC9B0;font-weight:bold;font-size:15px">
+  3D active neurons (hemibrain) — eye candy, collapse to get it
+  out of the way</summary>
+  <div>
+   <label><span class="plabel">Colour:</span>
+    <select id="morph-mode" onchange="morphModeChanged()">
+     <option value="activity" selected>Activity (whole-run Hz)</option>
+     <option value="type">Cell type</option>
+    </select></label>
+   <label title="Activity mode only: uncheck to hide 0 Hz neurons">
+    <input type="checkbox" id="morph-show-silent" checked
+     onchange="updateMorphColours()">
+    <span class="plabel">Show silent</span></label>
+   <label title="Activity mode only: driven = white, perturbed = magenta, overriding rate colour">
+    <input type="checkbox" id="morph-mark" checked
+     onchange="updateMorphColours()">
+    <span class="plabel">Mark driven/perturbed</span></label>
+   <button id="morph-reset" onclick="resetMorphView()">Reset view</button>
+   <span class="note" id="morph-info">loading morphology…</span>
+  </div>
+  <canvas id="morph-canvas" height="520"></canvas>
+  <p class="note" id="morph-status"></p>
+  <p class="note"><b>Colour:</b> Activity = whole-run firing rate
+  of the current/viewed run, viridis on a fixed 0 -&gt; 25 Hz scale
+  (the same scale as the population-rate chart; at/above 25 Hz is
+  the yellow end), 0 Hz = dark grey. With
+  <b>Mark driven/perturbed</b> on, driven neurons are white and
+  perturbed neurons are magenta (magenta wins if a neuron is both);
+  marking overrides the rate colour and marked neurons stay visible
+  even when <b>Show silent</b> is off. <b>Cell type</b> = one
+  golden-angle hue per type (legend below; the two checkboxes apply
+  to Activity mode only). Before the first run every neuron is dark
+  grey. Skeleton lines are hemibrain 1.2 morphology via
+  FlyBrainLab, downsampled to ~500 points per neuron; lines are
+  opaque and depth-tested, brighter near and darker far, so far
+  lines do not show through near ones. Drag to rotate, wheel to
+  zoom. Updates on RUN and when viewing a saved run; display only,
+  not saved in the run config.</p>
+  <details id="morph-legend-details">
+   <summary>Cell-type legend<span id="morph-legend-count"></span></summary>
+   <div class="morph-legend" id="morph-legend"></div>
+  </details>
+  </details>
  </div>
  <div class="panel" id="dose-panel"><h2 style="margin-top:2px">
   PCI vs dose (inhibition sweep)</h2>
@@ -3714,6 +3931,7 @@ function renderResults(){
   // display rate (default 1 Hz, whole-run), capped at 48 total.
   selected = defaultSelection();
   syncCheckboxes(); drawAll(); drawStrip();
+  updateMorphColours();
 }
 
 function drawStrip(){
@@ -4282,6 +4500,281 @@ function drawRaster(){
     RUN.config.interval_ms + " ms) until run end" : "") + ").";
 }
 
+
+// ---- 3D active neurons (hemibrain morphology, WebGL) ----
+// Display only. Geometry is uploaded once; per run only the
+// per-vertex colour buffer is rebuilt. Opaque lines + depth test
+// + brightness falloff with depth, as in the approved sample:
+// far lines go dark, they never show through near lines (no
+// alpha fade). Hidden (silent, unchecked) vertices are discarded
+// in the fragment shader so they cannot occlude what is behind.
+const MORPH = {ready: false, gl: null, prog: null, colBuf: null,
+  neuronIndex: null, nVerts: 0, ax: 0.6, ay: 0.8, zoom: 1.6,
+  drag: null, typeColours: []};
+const MORPH_HOME = {ax: 0.6, ay: 0.8, zoom: 1.6};
+function morphTypeOf(name){
+  // FB4Y(EB/NO1)_L_1 -> FB4Y; FB4F_a_L_1 -> FB4F_a;
+  // PFR_a(PB11a)_L1_.. -> PFR_a; hDeltaH_07_C4_1 -> hDeltaH
+  const parts = name.replace(/\([^)]*\)/g, "").split("_");
+  if (parts.length > 1 && /^[a-z]$/.test(parts[1]))
+    return parts[0] + "_" + parts[1];
+  return parts[0];
+}
+function hslToRgb255(h, sat, light){
+  const c = (1 - Math.abs(2 * light - 1)) * sat;
+  const x = c * (1 - Math.abs((h / 60) % 2 - 1));
+  const m = light - c / 2;
+  let r = 0, g = 0, b = 0;
+  if (h < 60){ r = c; g = x; } else if (h < 120){ r = x; g = c; }
+  else if (h < 180){ g = c; b = x; } else if (h < 240){ g = x; b = c; }
+  else if (h < 300){ r = x; b = c; } else { r = c; b = x; }
+  return [Math.round((r + m) * 255), Math.round((g + m) * 255),
+          Math.round((b + m) * 255)];
+}
+function buildMorphLegend(){
+  if (!META) return;
+  const counts = {};
+  for (const nm of META.names){
+    const t = morphTypeOf(nm);
+    counts[t] = (counts[t] || 0) + 1;
+  }
+  const types = Object.keys(counts).sort();
+  const hueOf = {};
+  types.forEach((t, i) => {
+    hueOf[t] = Math.floor((i * 137.508) % 360);  // as the sample
+  });
+  MORPH.typeColours = META.names.map(nm =>
+    hslToRgb255(hueOf[morphTypeOf(nm)], 0.75, 0.65));
+  $("morph-legend-count").textContent =
+    " (" + types.length + " types, counts in brackets)";
+  $("morph-legend").innerHTML = types.map(t =>
+    "<span style='color:hsl(" + hueOf[t] + ",75%,65%)'>■ " + t +
+    " (" + counts[t] + ")</span>").join("");
+}
+function viridisRGB255(hz){
+  // same stops and fixed 0 -> 25 Hz scale as popColour()
+  const t = Math.min(1, Math.max(0, hz / POP_COLOUR_MAX));
+  const x = t * (VIRIDIS.length - 1), i = Math.min(
+    VIRIDIS.length - 2, Math.floor(x)), f = x - i;
+  return VIRIDIS[i].map((v, k) =>
+    Math.round(v + (VIRIDIS[i + 1][k] - v) * f));
+}
+function morphNeuronColours(){
+  // per-neuron [r, g, b, show] bytes, in META.names order
+  const n = META.names.length;
+  const mode = $("morph-mode").value;
+  const out = new Array(n);
+  if (mode === "type"){
+    for (let i = 0; i < n; i++)
+      out[i] = [...MORPH.typeColours[i], 255];
+    return out;
+  }
+  const rates = RUN ? rateList() : null;
+  const showSilent = $("morph-show-silent").checked;
+  const mark = $("morph-mark").checked;
+  const driven = new Set(), perturbed = new Set();
+  if (RUN && mark){
+    for (const nm of RUN.driven || []) driven.add(nm);
+    for (const nm of RUN.perturbed || []) perturbed.add(nm);
+  }
+  for (let i = 0; i < n; i++){
+    const nm = META.names[i];
+    // magenta wins over white if a neuron is both; marked
+    // neurons override rate colour and stay visible even when
+    // silent neurons are hidden
+    if (perturbed.has(nm)){ out[i] = [255, 0, 255, 255]; continue; }
+    if (driven.has(nm)){ out[i] = [255, 255, 255, 255]; continue; }
+    if (!rates){ out[i] = [74, 74, 74, 255]; continue; }
+    const hz = rates[i] || 0;
+    if (hz > 0) out[i] = [...viridisRGB255(hz), 255];
+    else out[i] = [74, 74, 74, showSilent ? 255 : 0];
+  }
+  return out;
+}
+function updateMorphColours(){
+  if (!MORPH.ready) return;
+  const perNeuron = morphNeuronColours();
+  const colours = new Uint8Array(MORPH.nVerts * 4);
+  const idx = MORPH.neuronIndex;
+  for (let v = 0; v < MORPH.nVerts; v++){
+    const c = perNeuron[idx[v]], o = v * 4;
+    colours[o] = c[0]; colours[o + 1] = c[1];
+    colours[o + 2] = c[2]; colours[o + 3] = c[3];
+  }
+  const gl = MORPH.gl;
+  gl.bindBuffer(gl.ARRAY_BUFFER, MORPH.colBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, colours, gl.DYNAMIC_DRAW);
+  drawMorph();
+}
+function drawMorph(){
+  if (!MORPH.ready) return;
+  const cv = $("morph-canvas"), gl = MORPH.gl;
+  const cssW = cv.clientWidth || 800, cssH = 520;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = Math.round(cssW * dpr), H = Math.round(cssH * dpr);
+  if (cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
+  gl.viewport(0, 0, W, H);
+  const ca = Math.cos(MORPH.ax), sa = Math.sin(MORPH.ax);
+  const cb = Math.cos(MORPH.ay), sb = Math.sin(MORPH.ay);
+  const R = new Float32Array([cb, 0, -sb,
+    sa * sb, ca, sa * cb, ca * sb, -sa, ca * cb]);
+  gl.uniformMatrix3fv(gl.getUniformLocation(MORPH.prog, "R"),
+    false, R);
+  gl.uniform1f(gl.getUniformLocation(MORPH.prog, "zoom"),
+    MORPH.zoom);
+  gl.uniform2f(gl.getUniformLocation(MORPH.prog, "div"),
+    cssW / 2, cssH / 2);
+  gl.clearColor(0.118, 0.118, 0.118, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.drawArrays(gl.LINES, 0, MORPH.nVerts);
+}
+function resetMorphView(){
+  MORPH.ax = MORPH_HOME.ax; MORPH.ay = MORPH_HOME.ay;
+  MORPH.zoom = MORPH_HOME.zoom;
+  drawMorph();
+}
+function morphModeChanged(){
+  const isType = $("morph-mode").value === "type";
+  $("morph-show-silent").disabled = isType;
+  $("morph-mark").disabled = isType;
+  updateMorphColours();
+}
+function b64ToBuffer(b64){
+  const bin = atob(b64);
+  const buf = new ArrayBuffer(bin.length);
+  const bytes = new Uint8Array(buf);
+  for (let i = 0; i < bin.length; i++)
+    bytes[i] = bin.charCodeAt(i);
+  return buf;
+}
+async function initMorph(){
+  const det = $("morph-details");
+  if (det){
+    try {
+      if (localStorage.getItem("morph-open") === "0")
+        det.removeAttribute("open");
+    } catch (e) {}
+    det.addEventListener("toggle", () => {
+      try { localStorage.setItem("morph-open",
+        det.open ? "1" : "0"); } catch (e) {}
+      if (det.open) drawMorph();
+    });
+  }
+  buildMorphLegend();
+  morphModeChanged();
+  let data;
+  try {
+    const resp = await fetch("/api/morphology");
+    data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || resp.status);
+  } catch (e) {
+    $("morph-info").textContent = "morphology unavailable";
+    $("morph-status").innerHTML =
+      "<span class='err'>Could not load morphology: " +
+      e.message + "</span>";
+    return;
+  }
+  if (!data.found){
+    $("morph-info").textContent = "morphology file not loaded";
+    $("morph-status").innerHTML =
+      "<span class='err'>" + data.instruction + "</span>";
+    return;
+  }
+  if (!data.names || data.names.length !== META.names.length ||
+      data.names.some((nm, i) => nm !== META.names[i])){
+    $("morph-info").textContent = "morphology order mismatch";
+    $("morph-status").innerHTML = "<span class='err'>" +
+      "Morphology neuron order does not match the loaded " +
+      "dataset — 3D panel disabled rather than colouring the " +
+      "wrong neurons.</span>";
+    return;
+  }
+  const cv = $("morph-canvas");
+  const gl = cv.getContext("webgl", {antialias: true});
+  if (!gl){
+    $("morph-info").textContent = "WebGL unavailable";
+    $("morph-status").innerHTML = "<span class='err'>" +
+      "This browser did not provide a WebGL context, so the " +
+      "3D panel cannot draw. The rest of the dashboard is " +
+      "unaffected.</span>";
+    return;
+  }
+  const vs = "attribute vec3 p;attribute vec4 c;" +
+    "uniform mat3 R;uniform float zoom;uniform vec2 div;" +
+    "varying vec3 vc;varying float dep;varying float vshow;" +
+    "void main(){vec3 q=R*p;dep=q.z;vc=c.rgb;vshow=c.a;" +
+    "gl_Position=vec4(q.x*zoom/div.x,-q.y*zoom/div.y," +
+    "-q.z/400.0,1.0);}";
+  const fs = "precision mediump float;varying vec3 vc;" +
+    "varying float dep;varying float vshow;" +
+    "void main(){if(vshow<0.5)discard;" +
+    "float t=clamp((dep+140.0)/280.0,0.0,1.0);" +
+    "gl_FragColor=vec4(vc*(0.08+1.05*t*t),1.0);}";
+  function shader(type, src){
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src); gl.compileShader(sh);
+    return sh;
+  }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, shader(gl.VERTEX_SHADER, vs));
+  gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  const positions = new Float32Array(b64ToBuffer(data.positions_b64));
+  MORPH.neuronIndex = new Uint16Array(
+    b64ToBuffer(data.neuron_index_b64));
+  MORPH.nVerts = MORPH.neuronIndex.length;
+  const posBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
+  const lp = gl.getAttribLocation(prog, "p");
+  gl.enableVertexAttribArray(lp);
+  gl.vertexAttribPointer(lp, 3, gl.FLOAT, false, 0, 0);
+  MORPH.colBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, MORPH.colBuf);
+  const lc = gl.getAttribLocation(prog, "c");
+  gl.enableVertexAttribArray(lc);
+  gl.vertexAttribPointer(lc, 4, gl.UNSIGNED_BYTE, true, 0, 0);
+  gl.disable(gl.BLEND);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  MORPH.gl = gl; MORPH.prog = prog; MORPH.ready = true;
+  cv.addEventListener("pointerdown", e => {
+    MORPH.drag = [e.clientX, e.clientY];
+    cv.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  cv.addEventListener("pointermove", e => {
+    if (!MORPH.drag) return;
+    MORPH.ay += (e.clientX - MORPH.drag[0]) * 0.01;
+    MORPH.ax += (e.clientY - MORPH.drag[1]) * 0.01;
+    MORPH.drag = [e.clientX, e.clientY];
+    drawMorph();
+  });
+  const endDrag = () => { MORPH.drag = null; };
+  cv.addEventListener("pointerup", endDrag);
+  cv.addEventListener("pointercancel", endDrag);
+  cv.addEventListener("wheel", e => {
+    e.preventDefault();
+    MORPH.zoom = Math.min(8, Math.max(0.3,
+      MORPH.zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
+    drawMorph();
+  }, {passive: false});
+  $("morph-info").textContent = data.matched + "/" +
+    data.n_neurons + " neurons · " +
+    data.n_segments.toLocaleString() + " segments";
+  let status = "Matched " + data.matched + "/" + data.n_neurons +
+    " neurons (" + data.n_points.toLocaleString() +
+    " skeleton points, median " + data.median_points +
+    " per neuron) from " + data.path + ".";
+  if (data.missing && data.missing.length)
+    status += " Missing morphology (not drawn): " +
+      data.missing.join(", ") + ".";
+  if (data.extra && data.extra.length)
+    status += " In the file but not in the dataset (ignored): " +
+      data.extra.join(", ") + ".";
+  $("morph-status").textContent = status;
+  updateMorphColours();
+}
+
 function syncCheckboxes(){
   document.querySelectorAll(".chk input[type=checkbox]").forEach(cb =>
     cb.checked = selected.has(parseInt(cb.value, 10)));
@@ -4344,12 +4837,14 @@ async function init(){
   }
   durationChanged(); recurringChanged();
   drawStrip(); renderGrids();
+  initMorph();  // async; never blocks the dashboard
   try {
     const hr = await fetch("/api/history");
     if (hr.ok){ history = await hr.json(); renderHistory(); }
   } catch (e) { /* history is a convenience, never block the dashboard */ }
 }
-window.addEventListener("resize", () => { drawAll(); drawStrip(); });
+window.addEventListener("resize", () => {
+  drawAll(); drawStrip(); drawMorph(); });
 
 // Draggable controls-column splitter: width is a UI preference only
 // (localStorage), never part of a run config. Double-click resets.
@@ -4484,6 +4979,15 @@ class Handler(BaseHTTPRequestHandler):
                         except Exception:
                             pass
             self._send(200, json.dumps(recs))
+        elif self.path == "/api/morphology":
+            if STATE["error"]:
+                self._send(500, json.dumps({"error": STATE["error"]}))
+                return
+            # 200 with found=False + placement instruction when
+            # the file is absent: the panel shows it verbatim,
+            # never a silent blank
+            self._send(200, json.dumps(
+                morphology_payload(STATE["net"].names)))
         elif self.path == "/api/meta":
             if STATE["error"]:
                 self._send(500, json.dumps({"error": STATE["error"]}))
