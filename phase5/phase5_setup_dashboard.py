@@ -2407,7 +2407,10 @@ PAGE = r"""<!DOCTYPE html>
   stay brightest. <b>Play voltage</b> animates the current run's
   voltage traces on active neurons only (whole-run rate ≥ 1 Hz;
   colour = voltage, viridis −70 -&gt; +30 mV, bright = depolarised/
-  spiking; inactive neurons stay dark grey) at the chosen speed
+  spiking; inactive neurons follow <b>Show silent</b> — uncheck
+  it and they vanish instead of covering the active ones — and
+  <b>Mark driven/perturbed</b> white/magenta is conserved during
+  playback) at the chosen speed
   relative to simulated time; pause or finish restores the
   Activity/Cell-type colouring. Updates on RUN and when viewing a saved run; display only,
   not saved in the run config.</p>
@@ -4684,8 +4687,24 @@ function morphVoltageColours(simMs){
   const k = Math.min(RUN.traces[0].length - 1,
     Math.max(0, Math.floor(simMs / RUN.trace_dt_ms)));
   const out = new Array(META.names.length);
+  // conserve the panel checkboxes during playback: Show silent
+  // off hides inactive neurons entirely (they cannot cover the
+  // active ones); Mark driven/perturbed overrides with white /
+  // magenta exactly as in Activity mode
+  const showSilent = $("morph-show-silent").checked;
+  const mark = $("morph-mark").checked;
+  const driven = new Set(), perturbed = new Set();
+  if (mark){
+    for (const nm of RUN.driven || []) driven.add(nm);
+    for (const nm of RUN.perturbed || []) perturbed.add(nm);
+  }
   for (let i = 0; i < META.names.length; i++){
-    if ((rates[i] || 0) < 1){ out[i] = [52, 52, 52, 255]; continue; }
+    const nm = META.names[i];
+    if (perturbed.has(nm)){ out[i] = [255, 0, 255, 255]; continue; }
+    if (driven.has(nm)){ out[i] = [255, 255, 255, 255]; continue; }
+    if ((rates[i] || 0) < 1){
+      out[i] = [52, 52, 52, showSilent ? 255 : 0]; continue;
+    }
     const v = RUN.traces[i][k];
     const t = Math.min(1, Math.max(0, (v + 70) / 100));
     const x = t * (VIRIDIS.length - 1);
