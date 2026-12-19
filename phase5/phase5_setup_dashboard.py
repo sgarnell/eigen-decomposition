@@ -2369,6 +2369,20 @@ PAGE = r"""<!DOCTYPE html>
      onchange="updateMorphColours()">
     <span class="plabel">Mark driven/perturbed</span></label>
    <button id="morph-reset" onclick="resetMorphView()">Reset view</button>
+   <label title="Raises far/background neuron brightness; front stays brightest">
+    <span class="plabel">Background light:</span>
+    <input type="range" id="morph-ambient" min="0" max="100" value="35"
+     style="width:110px;vertical-align:middle" oninput="drawMorph()"></label>
+   <button id="morph-play" onclick="toggleMorphPlay()">▶ Play voltage</button>
+   <label title="Playback speed relative to simulated time">
+    <span class="plabel">Speed:</span>
+    <select id="morph-speed">
+     <option value="0.1">0.1×</option>
+     <option value="0.25">0.25×</option>
+     <option value="0.5" selected>0.5×</option>
+     <option value="1">1×</option>
+    </select></label>
+   <span class="note" id="morph-time"></span>
    <span class="note" id="morph-info">loading morphology…</span>
   </div>
   <canvas id="morph-canvas" height="520"></canvas>
@@ -2388,7 +2402,14 @@ PAGE = r"""<!DOCTYPE html>
   opaque and depth-tested, brighter near and darker far, so far
   lines do not show through near ones. Drag to rotate,
   middle/right-drag (or Shift+drag) to pan, wheel to zoom,
-  Reset view recentres. Updates on RUN and when viewing a saved run; display only,
+  Reset view recentres. <b>Background light</b> raises far-neuron
+  brightness so background arbors stay visible while front ones
+  stay brightest. <b>Play voltage</b> animates the current run's
+  voltage traces on active neurons only (whole-run rate ≥ 1 Hz;
+  colour = voltage, viridis −70 -&gt; +30 mV, bright = depolarised/
+  spiking; inactive neurons stay dark grey) at the chosen speed
+  relative to simulated time; pause or finish restores the
+  Activity/Cell-type colouring. Updates on RUN and when viewing a saved run; display only,
   not saved in the run config.</p>
   <details id="morph-legend-details">
    <summary>Cell-type legend<span id="morph-legend-count"></span></summary>
@@ -4629,6 +4650,9 @@ function drawMorph(){
     cssW / 2, cssH / 2);
   gl.uniform2f(gl.getUniformLocation(MORPH.prog, "pan"),
     MORPH.panX, MORPH.panY);
+  const amb = $("morph-ambient");
+  gl.uniform1f(gl.getUniformLocation(MORPH.prog, "ambient"),
+    amb ? amb.value / 100 : 0.35);
   gl.clearColor(0.118, 0.118, 0.118, 1);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.drawArrays(gl.LINES, 0, MORPH.nVerts);
@@ -4653,6 +4677,73 @@ function b64ToBuffer(b64){
     bytes[i] = bin.charCodeAt(i);
   return buf;
 }
+const MORPH_PLAY = {playing: false, raf: null, startWall: 0,
+  startSim: 0, simMs: 0};
+function morphVoltageColours(simMs){
+  const rates = rateList();
+  const k = Math.min(RUN.traces[0].length - 1,
+    Math.max(0, Math.floor(simMs / RUN.trace_dt_ms)));
+  const out = new Array(META.names.length);
+  for (let i = 0; i < META.names.length; i++){
+    if ((rates[i] || 0) < 1){ out[i] = [52, 52, 52, 255]; continue; }
+    const v = RUN.traces[i][k];
+    const t = Math.min(1, Math.max(0, (v + 70) / 100));
+    const x = t * (VIRIDIS.length - 1);
+    const j = Math.min(VIRIDIS.length - 2, Math.floor(x));
+    const f = x - j;
+    out[i] = [...VIRIDIS[j].map((c, m) =>
+      Math.round(c + (VIRIDIS[j + 1][m] - c) * f)), 255];
+  }
+  return out;
+}
+function morphPlayFrame(now){
+  if (!MORPH_PLAY.playing) return;
+  const speed = parseFloat($("morph-speed").value);
+  const dur = RUN.config.duration_ms || 3000;
+  MORPH_PLAY.simMs = MORPH_PLAY.startSim +
+    (now - MORPH_PLAY.startWall) * speed;
+  if (MORPH_PLAY.simMs >= dur){
+    stopMorphPlay(true);
+    return;
+  }
+  const perNeuron = morphVoltageColours(MORPH_PLAY.simMs);
+  const colours = new Uint8Array(MORPH.nVerts * 4);
+  const idx = MORPH.neuronIndex;
+  for (let v = 0; v < MORPH.nVerts; v++){
+    const c = perNeuron[idx[v]], o = v * 4;
+    colours[o] = c[0]; colours[o + 1] = c[1];
+    colours[o + 2] = c[2]; colours[o + 3] = c[3];
+  }
+  const gl = MORPH.gl;
+  gl.bindBuffer(gl.ARRAY_BUFFER, MORPH.colBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, colours, gl.DYNAMIC_DRAW);
+  $("morph-time").textContent =
+    Math.round(MORPH_PLAY.simMs) + " / " + dur + " ms";
+  drawMorph();
+  MORPH_PLAY.raf = requestAnimationFrame(morphPlayFrame);
+}
+function stopMorphPlay(finished){
+  MORPH_PLAY.playing = false;
+  if (MORPH_PLAY.raf) cancelAnimationFrame(MORPH_PLAY.raf);
+  MORPH_PLAY.raf = null;
+  if (finished) MORPH_PLAY.simMs = 0;
+  $("morph-play").textContent = "▶ Play voltage";
+  if (finished) $("morph-time").textContent = "";
+  updateMorphColours();
+}
+function toggleMorphPlay(){
+  if (MORPH_PLAY.playing){ stopMorphPlay(false); return; }
+  if (!MORPH.ready || !RUN || !RUN.traces){
+    $("morph-time").textContent = "press RUN first";
+    return;
+  }
+  MORPH_PLAY.playing = true;
+  MORPH_PLAY.startWall = performance.now();
+  MORPH_PLAY.startSim = MORPH_PLAY.simMs;
+  $("morph-play").textContent = "⏸ Pause";
+  MORPH_PLAY.raf = requestAnimationFrame(morphPlayFrame);
+}
+
 async function initMorph(){
   const det = $("morph-details");
   if (det){
@@ -4712,10 +4803,11 @@ async function initMorph(){
     "gl_Position=vec4((q.x*zoom+pan.x)/div.x,(-q.y*zoom+pan.y)/div.y," +
     "-q.z/400.0,1.0);}";
   const fs = "precision mediump float;varying vec3 vc;" +
-    "varying float dep;varying float vshow;" +
+    "varying float dep;varying float vshow;uniform float ambient;" +
     "void main(){if(vshow<0.5)discard;" +
     "float t=clamp((dep+140.0)/280.0,0.0,1.0);" +
-    "gl_FragColor=vec4(vc*(0.08+1.05*t*t),1.0);}";
+    "float b=ambient+(1.0-ambient)*(0.08+1.05*t*t);" +
+    "gl_FragColor=vec4(vc*b,1.0);}";
   function shader(type, src){
     const sh = gl.createShader(type);
     gl.shaderSource(sh, src); gl.compileShader(sh);
