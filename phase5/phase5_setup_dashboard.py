@@ -2406,8 +2406,12 @@ PAGE = r"""<!DOCTYPE html>
   brightness so background arbors stay visible while front ones
   stay brightest. <b>Play voltage</b> animates the current run's
   voltage traces on active neurons only (whole-run rate ≥ 1 Hz;
-  colour = voltage, viridis −70 -&gt; +30 mV, bright = depolarised/
-  spiking; inactive neurons follow <b>Show silent</b> — uncheck
+  colour = spike glow on viridis, bright = recently spiked/
+  spiking — one standard alpha-function spike curve
+  (rise + exponential fade, τ = 15 ms simulated time) for every
+  neuron, a display glow rather than the real voltage waveform,
+  so spikes fade in/out instead of blinking; inactive neurons
+  follow <b>Show silent</b> — uncheck
   it and they vanish instead of covering the active ones — and
   <b>Mark driven/perturbed</b> white/magenta is conserved during
   playback) at the chosen speed
@@ -4682,8 +4686,38 @@ function b64ToBuffer(b64){
 }
 const MORPH_PLAY = {playing: false, raf: null, startWall: 0,
   startSim: 0, simMs: 0};
+// One standard spike curve for every neuron (Saul, 2026-12-19):
+// alpha function g(u) = u * exp(1 - u), u = (t - spike) / tau,
+// tau = 15 ms simulated time — smooth rise, peak 1 at t = spike
+// + tau, exponential fade. Not the real voltage waveform: a
+// display glow so spikes fade in/out instead of blinking at the
+// 2 ms trace sampling. Precomputed per neuron at trace dt from
+// RUN.spikes, cached per run.
+const MORPH_GLOW_TAU_MS = 15;
+let MORPH_GLOW_CACHE = {run: null, series: null};
+function morphGlowSeries(){
+  if (MORPH_GLOW_CACHE.run === RUN) return MORPH_GLOW_CACHE.series;
+  const dt = RUN.trace_dt_ms;
+  const nT = RUN.traces[0].length;
+  const series = RUN.spikes.map(spikeTimes => {
+    const g = new Float32Array(nT);
+    for (const ts of spikeTimes){
+      const k0 = Math.max(0, Math.floor(ts / dt));
+      const k1 = Math.min(nT - 1,
+        Math.ceil((ts + 6 * MORPH_GLOW_TAU_MS) / dt));
+      for (let k = k0; k <= k1; k++){
+        const u = (k * dt - ts) / MORPH_GLOW_TAU_MS;
+        if (u >= 0) g[k] = Math.min(1, g[k] + u * Math.exp(1 - u));
+      }
+    }
+    return g;
+  });
+  MORPH_GLOW_CACHE = {run: RUN, series};
+  return series;
+}
 function morphVoltageColours(simMs){
   const rates = rateList();
+  const glow = morphGlowSeries();
   const k = Math.min(RUN.traces[0].length - 1,
     Math.max(0, Math.floor(simMs / RUN.trace_dt_ms)));
   const out = new Array(META.names.length);
@@ -4705,8 +4739,9 @@ function morphVoltageColours(simMs){
     if ((rates[i] || 0) < 1){
       out[i] = [52, 52, 52, showSilent ? 255 : 0]; continue;
     }
-    const v = RUN.traces[i][k];
-    const t = Math.min(1, Math.max(0, (v + 70) / 100));
+    // resting active neuron: dim blue-violet; spike glow drives
+    // it up the viridis scale to bright yellow at peak
+    const t = 0.18 + 0.82 * glow[i][k];
     const x = t * (VIRIDIS.length - 1);
     const j = Math.min(VIRIDIS.length - 2, Math.floor(x));
     const f = x - j;
