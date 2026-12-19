@@ -2386,8 +2386,9 @@ PAGE = r"""<!DOCTYPE html>
   grey. Skeleton lines are hemibrain 1.2 morphology via
   FlyBrainLab, downsampled to ~500 points per neuron; lines are
   opaque and depth-tested, brighter near and darker far, so far
-  lines do not show through near ones. Drag to rotate, wheel to
-  zoom. Updates on RUN and when viewing a saved run; display only,
+  lines do not show through near ones. Drag to rotate,
+  middle/right-drag (or Shift+drag) to pan, wheel to zoom,
+  Reset view recentres. Updates on RUN and when viewing a saved run; display only,
   not saved in the run config.</p>
   <details id="morph-legend-details">
    <summary>Cell-type legend<span id="morph-legend-count"></span></summary>
@@ -4512,8 +4513,8 @@ function drawRaster(){
 // in the fragment shader so they cannot occlude what is behind.
 const MORPH = {ready: false, gl: null, prog: null, colBuf: null,
   neuronIndex: null, nVerts: 0, ax: 0.6, ay: 0.8, zoom: 1.6,
-  drag: null, typeColours: []};
-const MORPH_HOME = {ax: 0.6, ay: 0.8, zoom: 1.6};
+  panX: 0, panY: 0, drag: null, typeColours: []};
+const MORPH_HOME = {ax: 0.6, ay: 0.8, zoom: 1.6, panX: 0, panY: 0};
 function morphTypeOf(name){
   // FB4Y(EB/NO1)_L_1 -> FB4Y; FB4F_a_L_1 -> FB4F_a;
   // PFR_a(PB11a)_L1_.. -> PFR_a; hDeltaH_07_C4_1 -> hDeltaH
@@ -4626,6 +4627,8 @@ function drawMorph(){
     MORPH.zoom);
   gl.uniform2f(gl.getUniformLocation(MORPH.prog, "div"),
     cssW / 2, cssH / 2);
+  gl.uniform2f(gl.getUniformLocation(MORPH.prog, "pan"),
+    MORPH.panX, MORPH.panY);
   gl.clearColor(0.118, 0.118, 0.118, 1);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.drawArrays(gl.LINES, 0, MORPH.nVerts);
@@ -4633,6 +4636,7 @@ function drawMorph(){
 function resetMorphView(){
   MORPH.ax = MORPH_HOME.ax; MORPH.ay = MORPH_HOME.ay;
   MORPH.zoom = MORPH_HOME.zoom;
+  MORPH.panX = MORPH_HOME.panX; MORPH.panY = MORPH_HOME.panY;
   drawMorph();
 }
 function morphModeChanged(){
@@ -4702,10 +4706,10 @@ async function initMorph(){
     return;
   }
   const vs = "attribute vec3 p;attribute vec4 c;" +
-    "uniform mat3 R;uniform float zoom;uniform vec2 div;" +
+    "uniform mat3 R;uniform float zoom;uniform vec2 div;uniform vec2 pan;" +
     "varying vec3 vc;varying float dep;varying float vshow;" +
     "void main(){vec3 q=R*p;dep=q.z;vc=c.rgb;vshow=c.a;" +
-    "gl_Position=vec4(q.x*zoom/div.x,-q.y*zoom/div.y," +
+    "gl_Position=vec4((q.x*zoom+pan.x)/div.x,(-q.y*zoom+pan.y)/div.y," +
     "-q.z/400.0,1.0);}";
   const fs = "precision mediump float;varying vec3 vc;" +
     "varying float dep;varying float vshow;" +
@@ -4740,15 +4744,24 @@ async function initMorph(){
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
   MORPH.gl = gl; MORPH.prog = prog; MORPH.ready = true;
   cv.addEventListener("pointerdown", e => {
-    MORPH.drag = [e.clientX, e.clientY];
+    // left button rotates; middle/right button or Shift+left pans
+    const pan = e.button === 1 || e.button === 2 || e.shiftKey;
+    MORPH.drag = [e.clientX, e.clientY, pan];
     cv.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
+  cv.addEventListener("contextmenu", e => e.preventDefault());
   cv.addEventListener("pointermove", e => {
     if (!MORPH.drag) return;
-    MORPH.ay += (e.clientX - MORPH.drag[0]) * 0.01;
-    MORPH.ax += (e.clientY - MORPH.drag[1]) * 0.01;
-    MORPH.drag = [e.clientX, e.clientY];
+    const dx = e.clientX - MORPH.drag[0];
+    const dy = e.clientY - MORPH.drag[1];
+    if (MORPH.drag[2]){
+      MORPH.panX += dx; MORPH.panY -= dy;
+    } else {
+      MORPH.ay += dx * 0.01;
+      MORPH.ax += dy * 0.01;
+    }
+    MORPH.drag = [e.clientX, e.clientY, MORPH.drag[2]];
     drawMorph();
   });
   const endDrag = () => { MORPH.drag = null; };
