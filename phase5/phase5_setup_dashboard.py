@@ -3282,7 +3282,7 @@ function renderChannels(){
       : "<span style='display:inline-block;width:11px;" +
         "height:11px;border-radius:2px;border:1px solid #666'>" +
         "</span> ";
-    return
+    return (
     "<div class='ctl' style='display:flex;gap:6px;align-items:center'>" +
     "<label title='Enable for runs'><input type='checkbox' " +
     (c.enabled ? "checked " : "") + (c.disabled ? "disabled " : "") +
@@ -3296,7 +3296,7 @@ function renderChannels(){
     "</span>" +
     "<button onclick='openChannelEditor(" + i + ")'>Edit</button>" +
     "<button class='del' onclick='deleteChannel(" + i +
-    ")'>Delete</button></div>"; }).join("") ||
+    ")'>Delete</button></div>"); }).join("") ||
     "<p class='note'>No channels — create one below.</p>";
   const en = CHANNELS.filter(c => c.enabled);
   $("channel-info").textContent = en.length +
