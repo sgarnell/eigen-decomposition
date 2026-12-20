@@ -3913,7 +3913,7 @@ function renderCombined(){
         r.rate_b.toFixed(1) + "</td><td>" +
         fmtN(r.standout_fraction, 2) + "</td><td>" +
         fmtN(r.mean_coh_rank, 1) + "</td><td>" +
-        r.mean_coherence.toFixed(3) + "</td><td>" + r.n_gated +
+        fmtN(r.mean_coherence,3) + "</td><td>" + r.n_gated +
         "</td></tr>";
     }).join("") + "</table></div>";
   $("combined-body").innerHTML = head + table;
@@ -4028,12 +4028,12 @@ function renderResults(){
   $("cards").innerHTML =
     card("PCI (ACh readout)", pciNA ?
       "n/a — recurring perturbation, no single response window" :
-      h.pci.toFixed(3), "#C586C0") +
-    card("density p", pciNA ? "—" : h.p.toFixed(4), "#CE9178") +
+      fmtN(h.pci,3), "#C586C0") +
+    card("density p", pciNA ? "—" : fmtN(h.p,4), "#CE9178") +
     card("phrases c / c_max", pciNA ? "—" :
-      h.c + " / " + h.c_max.toFixed(0), "#DCDCAA") +
+      h.c + " / " + fmtN(h.c_max,0), "#DCDCAA") +
     card("mean rate Hz (500->2000 / whole run)",
-      h.mean_rate.toFixed(2) + " / " +
+      fmtN(h.mean_rate,2) + " / " +
       (h.whole_run_mean_rate === undefined ? "—" :
        h.whole_run_mean_rate.toFixed(2)), "#4EC9B0") +
     card("duration / pulses",
@@ -4047,23 +4047,22 @@ function renderResults(){
       ((h.channels_enabled || []).join(", ") || "none") + ")",
       "#4EC9B0") +
     card("regime (v8 def.)", h.regime, "#FFD700") +
-    card("mean coherence", h.mean_coherence === null ? "—" :
-      h.mean_coherence.toFixed(3), "#F44747") +
+    card("mean coherence", fmtN(h.mean_coherence,3), "#F44747") +
     (RUN.tone ?
       card("monoamine tone m mean / max (whole run; " +
         RUN.tone.scope + ", n=" + RUN.tone.n_targets +
         "; peak 1 s mean " +
-        RUN.tone.peak_window_mean.toFixed(2) + ")",
-        RUN.tone.mean.toFixed(2) + " / " +
-        RUN.tone.max.toFixed(2), "#D7BA7D") +
+        fmtN(RUN.tone.peak_window_mean,2) + ")",
+        fmtN(RUN.tone.mean,2) + " / " +
+        fmtN(RUN.tone.max,2), "#D7BA7D") +
       card("occupancy m/(1+m) mean / max [17]",
         (RUN.tone.occupancy_mean === undefined ? "—" :
          RUN.tone.occupancy_mean.toFixed(3) + " / " +
          RUN.tone.occupancy_max.toFixed(3)), "#D7BA7D") +
       card("b_eff range (class b -&gt; at max occupancy; " +
         "Δb " + RUN.config.delta_b + ")",
-        RUN.tone.b_eff_min.toFixed(3) + " -> " +
-        RUN.tone.b_eff_at_max_tone.toFixed(3),
+        fmtN(RUN.tone.b_eff_min,3) + " -> " +
+        fmtN(RUN.tone.b_eff_at_max_tone,3),
         "#D7BA7D") :
       card("monoamine tone m", "— (run predates tone readout)",
         "#D7BA7D"));
@@ -4072,7 +4071,7 @@ function renderResults(){
   $("family-table").innerHTML = "<table><tr><th>family</th><th>n</th>" +
     "<th>mean rate (Hz)</th></tr>" + RUN.family_rates.map(f =>
       "<tr><td>" + f.family + "</td><td>" + f.n + "</td><td>" +
-      f.mean_rate.toFixed(2) + "</td></tr>").join("") + "</table>";
+      fmtN(f.mean_rate,2) + "</td></tr>").join("") + "</table>";
   // default selection (Saul 2026-12-15, "let the neurons tell us
   // what to display"): driven + perturbed always, plus neurons
   // in the current display set relative to the user-set minimum
