@@ -2508,10 +2508,14 @@ PAGE = r"""<!DOCTYPE html>
    <span class="note">running mean over the previous window,
    Hz per neuron; selected neurons coloured by Hz on a fixed
    0 -&gt; 25 Hz scale (same colour = same Hz every run),
-   faint grey = all neurons; dashed magenta = effective noise
-   sigma, dashed white = ACh impact (sedation; 1 = none)</span>
+   faint grey = all neurons; solid coloured lines = enabled
+   input channels, mean Hz per neuron in that channel, same
+   window (toggle below; future recording input will overlay
+   dashed in the channel colour); dashed magenta = effective
+   noise sigma, dashed white = ACh impact (sedation; 1 = none)</span>
   </div>
   <canvas id="poprate-chart" height="130"></canvas>
+  <div id="pop-channel-legend" class="note"></div>
   <p class="note" id="poprate-info">No run yet.</p>
   <canvas id="raster" height="190"></canvas>
   <p class="note" id="raster-info">Traces transferred at display
@@ -3259,13 +3263,32 @@ function channelByName(name){
 let EDITING_CHANNEL = null;
 function escAttr(x){ return String(x).replace(/'/g, "&#39;")
   .replace(/"/g, "&quot;"); }
+const CHANNEL_COLOURS = ["#F44747", "#4FC1FF", "#FFD700",
+  "#FF6B9D", "#7EE787", "#FFA657", "#C586C0", "#4EC9B0"];
+function channelColour(i){
+  return CHANNEL_COLOURS[i % CHANNEL_COLOURS.length];
+}
+const POP_CHANNEL_HIDDEN = new Set();
+let POP_CHANNEL_LEGEND_SIG = "";
 function renderChannels(){
-  $("channel-list").innerHTML = CHANNELS.map((c, i) =>
+  let enabledRank = -1;
+  $("channel-list").innerHTML = CHANNELS.map((c, i) => {
+    if (c.enabled) enabledRank += 1;
+    const chip = c.enabled
+      ? "<span title='Channel colour in population chart' " +
+        "style='display:inline-block;width:11px;height:11px;" +
+        "border-radius:2px;background:" +
+        channelColour(enabledRank) + "'></span> "
+      : "<span style='display:inline-block;width:11px;" +
+        "height:11px;border-radius:2px;border:1px solid #666'>" +
+        "</span> ";
+    return
     "<div class='ctl' style='display:flex;gap:6px;align-items:center'>" +
     "<label title='Enable for runs'><input type='checkbox' " +
     (c.enabled ? "checked " : "") + (c.disabled ? "disabled " : "") +
     "onchange='toggleChannel(" + i + ", this.checked)'></label>" +
-    "<span style='flex:1'><b>" + escHtml(c.name) + "</b> (" +
+    "<span style='flex:1'>" + chip + "<b>" + escHtml(c.name) +
+    "</b> (" +
     c.neurons.length + " neurons, " + c.profile + ", drive " +
     (c.drive === undefined ? 10 : c.drive) + ")" +
     (c.disabled ? " — DISABLED, missing: " +
@@ -3273,7 +3296,7 @@ function renderChannels(){
     "</span>" +
     "<button onclick='openChannelEditor(" + i + ")'>Edit</button>" +
     "<button class='del' onclick='deleteChannel(" + i +
-    ")'>Delete</button></div>").join("") ||
+    ")'>Delete</button></div>"; }).join("") ||
     "<p class='note'>No channels — create one below.</p>";
   const en = CHANNELS.filter(c => c.enabled);
   $("channel-info").textContent = en.length +
@@ -4414,6 +4437,11 @@ function sigmaEffAt(cfg, tMs){
     fr.acetylcholine * a * a + fr.glutamate * g * g +
     fr.gaba * b * b + fr.monoamine);
 }
+function togglePopChannel(el, name){
+  if (el.checked) POP_CHANNEL_HIDDEN.delete(name);
+  else POP_CHANNEL_HIDDEN.add(name);
+  drawPopRate();
+}
 function drawPopRate(){
   const cv = $("poprate-chart"); if (!cv) return;
   const ctx = cv.getContext("2d");
@@ -4426,6 +4454,9 @@ function drawPopRate(){
   if (lbl) lbl.textContent = win + " ms";
   if (!RUN || !RUN.spikes){
     ctx.fillText("population firing rate — no run yet", 44, 20);
+    const legendEl = $("pop-channel-legend");
+    if (legendEl){ legendEl.innerHTML = "";
+      POP_CHANNEL_LEGEND_SIG = ""; }
     return;
   }
   const DUR = RUN.config.duration_ms || 3000;
@@ -4435,10 +4466,47 @@ function drawPopRate(){
     popBinCounts(RUN.spikes, selIdx, DUR), selIdx.length, win);
   const allRate = popRunningRate(
     popBinCounts(RUN.spikes, allIdx, DUR), allIdx.length, win);
+  // per-enabled-channel overlay: mean Hz per neuron in channel,
+  // same trailing window, from this run's config snapshot
+  const nameIdx = {};
+  META.names.forEach((nm, i) => { nameIdx[nm] = i; });
+  const runChannels = ((RUN.config && RUN.config.channels) || [])
+    .filter(c => c.enabled);
+  const channelSeries = runChannels.map((c, ci) => {
+    const idx = (c.neurons || []).map(nm => nameIdx[nm])
+      .filter(i => i !== undefined);
+    return {channel: c, colour: channelColour(ci), idx,
+      rate: popRunningRate(popBinCounts(RUN.spikes, idx, DUR),
+        idx.length, win),
+      shown: !POP_CHANNEL_HIDDEN.has(c.name)};
+  });
+  const legendEl = $("pop-channel-legend");
+  if (legendEl){
+    const sig = channelSeries.map(cs => cs.channel.name + "|" +
+      cs.idx.length + "|" + cs.channel.drive).join(";");
+    if (sig !== POP_CHANNEL_LEGEND_SIG){
+      POP_CHANNEL_LEGEND_SIG = sig;
+      legendEl.innerHTML = channelSeries.length
+        ? "<b>Input channels</b> (mean Hz/neuron in channel): " +
+          channelSeries.map(cs =>
+            "<label style='margin-right:10px'><input type='checkbox' " +
+            (cs.shown ? "checked " : "") +
+            "onchange='togglePopChannel(this, " +
+            JSON.stringify(cs.channel.name) + ")'> " +
+            "<span style='color:" + cs.colour + "'>■</span> " +
+            escHtml(cs.channel.name) + " (" + cs.idx.length +
+            " neurons, drive " + cs.channel.drive + ")</label>"
+          ).join("")
+        : "";
+    }
+  }
   let peak = 0, peakBin = 0;
   selRate.forEach((v, i) => { if (v > peak){ peak = v; peakBin = i; } });
   let ymax = Math.max(1, peak,
     ...Array.from(allRate).filter((v, i) => i % 10 === 0 && isFinite(v)));
+  for (const cs of channelSeries)
+    if (cs.shown)
+      cs.rate.forEach(v => { if (isFinite(v) && v > ymax) ymax = v; });
   ymax = Math.ceil(ymax * 1.15 * 2) / 2;
   const sigMax = Math.max(1, RUN.config.noise_sigma || 0);
   const x0 = 44, x1 = W - 98, y0 = 18, y1 = H - 22;
@@ -4527,6 +4595,8 @@ function drawPopRate(){
     ctx.fillText("ACh impact (sedation)", 0, 0);
     ctx.restore(); ctx.textAlign = "left"; ctx.font = "11px sans-serif";
   }
+  for (const cs of channelSeries)
+    if (cs.shown) line(cs.rate, cs.colour, 2);
   // colour bar: fixed 0 -> 25 Hz, labelled every 5 Hz
   const cbx = x1 - 150, cby = 24, cbw = 140, cbh = 7;
   for (let i = 0; i < cbw; i++){
