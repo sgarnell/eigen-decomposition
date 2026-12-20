@@ -3603,7 +3603,8 @@ async function doRun(){
         (data.traces_csv ? " + " + data.traces_csv : "") :
         "not saved (Save Config unchecked)");
   } catch (e) {
-    $("run-err").textContent = "Run failed: " + e.message;
+    $("run-err").textContent = "Run failed: " + e.message +
+      (e.stack ? " | " + e.stack.split("\n").slice(0,3).join(" | ") : "");
     $("run-status").textContent = "";
   } finally { setRunning(false); }
 }
@@ -3728,16 +3729,15 @@ function headlineRows(h){
     ["Density p", hd.p === null || hd.p === undefined ? "—" :
       hd.p.toFixed(4)],
     ["Phrases c / c_max",
-      hd.c === undefined ? "—" :
-      hd.c + " / " + (hd.c_max === undefined ? "—" :
-        hd.c_max.toFixed(0))],
+      hd.c === null || hd.c === undefined ? "—" :
+      hd.c + " / " + fmtN(hd.c_max, 0)],
     ["Active ≥1 Hz", hd.active_neurons === undefined ? "—" :
       hd.active_neurons + " / " + (hd.n_neurons || 417)],
     ["Regime", hd.regime],
-    ["Mean rate", hd.mean_rate === undefined ? "—" :
-      hd.mean_rate.toFixed(2) + " Hz (500 -> 2000 ms)" +
-      (hd.whole_run_mean_rate === undefined ? "" :
-       " / " + hd.whole_run_mean_rate.toFixed(2) + " Hz whole run")],
+    ["Mean rate", hd.mean_rate === null || hd.mean_rate === undefined ? "—" :
+      fmtN(hd.mean_rate,2) + " Hz (500 -> 2000 ms)" +
+      (hd.whole_run_mean_rate === null || hd.whole_run_mean_rate === undefined ? "" :
+       " / " + fmtN(hd.whole_run_mean_rate,2) + " Hz whole run")],
     ["Mean coherence", hd.mean_coherence === null ||
       hd.mean_coherence === undefined ? "—" :
       hd.mean_coherence.toFixed(3)],
