@@ -152,7 +152,8 @@ usable: transmitter labels for any new neuron types (assumed labels stay flagged
 presented as measured), morphology coordinates in `data/raw_coordinates/` for the 3D
 active-neuron panel, and input channels re-seeded for the new neuron lists (channels from
 a previous dataset show as DISABLED/missing by design rather than silently driving the
-wrong neurons).
+wrong neurons). The simulator itself is documented in
+[Phase 05 — Simulator](#phase-05--simulator).
 
 ### Manual per-phase commands
 
@@ -1395,6 +1396,224 @@ python animate_flow.py \
 ```
 
 Open the `.flow.html` in any browser; no server or network is needed.
+
+## Phase 05 — Simulator
+
+Phase 05 is a deductive simulation test of the probing measures built in
+Phases 02–04 (the reciprocal-pair score S and the pathway blend P). S and P
+are **predictions, not ingredients**: they nominate candidate resonator
+pairs and influential neurons from connectivity alone, and the simulator
+asks whether those nominations show up in dynamics they played no part in
+constructing. A high S nominates a pair for testing; it does not prove
+resonance.
+
+There are two Phase 5 instruments, and they are not interchangeable:
+
+- `phase5/make_phase5_sim_v8.py` builds the **static v8 dashboard**, the
+  declared-protocol record: one fixed protocol, one set of numbers,
+  comparable across time.
+- `phase5/phase5_setup_dashboard.py` is the **interactive setup
+  dashboard**, the exploration instrument: every knob declared in the UI,
+  variants run live. Numbers from exploration do not replace the declared
+  record.
+
+### Running the simulator
+
+Single file, NumPy + Python standard library only, no pip installs:
+
+```bash
+conda activate eigen-decomposition
+python phase5/phase5_setup_dashboard.py --data-dir data/processed/<gv-stem>
+# then open http://127.0.0.1:8765
+```
+
+Ctrl+C in the terminal stops the server. The loaded files' full paths are
+printed at startup and shown in the page header, so a wrong-folder mix-up
+is visible, not silent. Required data files are `parsed_graph.json` (from
+Phase 01, in the `--data-dir` folder) and a transmitters JSON giving a
+transmitter label per neuron; optional morphology coordinates for the 3D
+panel live in `data/raw_coordinates/` (see
+[Simulator handoff](#simulator-handoff-phase-05)).
+
+One run is 3000 ms by default (duration control 3000 -> 60000 ms),
+dt 0.5 ms. Analysis windows are anchored whatever the duration: baseline
+500 -> 2000 ms, perturbation starts at 2000 ms, response 2000 -> 3000 ms.
+
+### Model
+
+Each neuron is an Izhikevich unit whose parameters are set **per
+transmitter class** (ACh / Glu / GABA / DA / SER): a, b, c, d per class,
+with presets RS / IB / CH / FS / LTS / Custom. Factory default is RS for
+every class (a = 0.02, b = 0.2, c = −65, d = 8), so classes differ only
+where a user deliberately changes them. A "save as my defaults" lock
+writes `izhikevich_defaults.json` beside the script; saved run configs
+carry the full parameter table, and history flags deviations from factory
+RS. The monoamine tone decay τ_m is adjustable (50 -> 2000 ms, default
+250 ms).
+
+Connectivity is the signed Phase 02 weight matrix W. Sign convention:
+**negative w means pre-synaptic dominance in the z-scores, not
+inhibition.** Fast synaptic current is scaled by the global gain γ.
+Monoamine (DA/SER) input does not inject fast current; instead each
+target accumulates a slow **monoamine tone m** (+0.2 per monoamine spike,
+decaying with τ_m), which modulates the Izhikevich recovery parameter:
+
+```
+b_eff = b_class + Δb · m/(1+m)
+```
+
+Δb is a global control, 0 -> 0.12. Note the two different 0.2s: **+0.2
+is the tone increment per monoamine spike; b₀ = 0.2 is the factory
+baseline recovery parameter.** They are unrelated numbers that happen to
+collide.
+
+### Input channels
+
+Tonic input is delivered through **input channels**: named, explicit
+neuron lists, several of which can be enabled at once. Each channel row
+in the sidebar has an enable checkbox, Edit and Delete; one **Create
+channel** button opens an editor (dataset browser, explicit neuron list,
+profile, drive). A channel's profile is **flat** (equal current to every
+listed neuron) or **bump** (Gaussian weighting over a declared bump
+coordinate, with centre, width and optional two-patch layout; bump
+controls appear only for bump channels). **Drive is per channel** (peak
+current into that channel's neurons); gain γ and Δb stay global, because
+they belong to the network, not to an input.
+
+A neuron may belong to **only one enabled channel** — overlaps are
+refused in the editor and by the server, naming the neuron and the
+holding channel, so double-driving is impossible by design rather than
+warned about. Channel definitions persist in `input_channels.json`;
+every run config snapshots the enabled channel objects in full, so saved
+runs stay self-describing even if a definition is later edited or
+deleted. A channel whose neurons are absent from the loaded dataset is
+listed as DISABLED with the missing names. Legacy (pre-multi-channel)
+saved configs are ignored, not migrated.
+
+### Perturbation
+
+One perturbation target per run: a cell type, either all instances or a
+single named instance, with mechanism **monoamine** (drives tone m in
+targets; episode-style, long duration) or **fast** (direct current
+pulse), amplitude and duration controls. Perturbation can be **recurring**
+(repeated pulses until run end, with explicit on/off intervals); a
+recurring run has no single response window, so PCI is reported as n/a
+in that mode, stated in the UI.
+
+### Inhibition (anesthetic) channel
+
+An optional compound (ethanol, isoflurane, gaboxadol, ketamine, or
+custom) applies a **per-transmitter-class impact factor** to synaptic
+effect: current scales as γ · w · impact(source class, t). **W itself is
+never modified**, and monoamine tone/Δb are spared. Dose is normalised
+0 -> 1 with EC50 in 0 -> 1 and a Hill dose-response, plus onset delay
+and ramp. Preset per-class maximal effects are declared assumptions,
+adjustable per class, not measurements. A dose sweep runs the current
+config across dose 0 -> 1 and saves the resulting curve.
+
+Noise interacts with inhibition deliberately: injected noise σ is scaled
+by class components,
+
+```
+σ_eff = σ · sqrt(Σ_class fraction_class · impact_class²)
+```
+
+with the monoamine fraction spared, so silencing excitatory transmission
+also reduces the noise that transmission would have carried.
+
+### Noise
+
+Per-neuron Gaussian noise with amplitude σ (current units) and a seed
+control; same seed + same config reproduces a run exactly. Two caveats
+are load-bearing:
+
+- **PCI is only comparable at matched σ.** Raising σ moves PCI strongly
+  on its own; a PCI difference between runs at different σ is a noise
+  difference until proven otherwise.
+- With noise on, PCI mostly measures spontaneous/noise complexity, not
+  perturbation-added complexity. A sham (zero-amplitude perturbation,
+  same seed) is the honest control.
+
+### PCI readout
+
+PCI (perturbational complexity index) is computed one way only, fixed so
+every single-shot run is comparable: **ACh neurons only** as readout,
+binarised at 4 ms bins against each neuron's baseline (500 -> 2000 ms)
+mean + 2 SD, response window 2000 -> 3000 ms, flattened neuron by neuron
+and compressed with LZ76; PCI is the phrase count normalised by its
+maximum at the observed binary density p. **Density p is not Spearman
+ρ** — p is the fraction of ones in the binarised matrix.
+
+Reference points on the 417-neuron dataset: the anchor configuration
+(gain 20, hDeltaH bump channel at drive 16, Δb 0, noise 0) gives
+**PCI 0.3738**; drive 2 collapses to ≈ 0.02; high drive plateaus
+≈ 0.35. There is deliberately **one PCI number** per run — a second,
+differing complexity number would owe an explanation of its relation to
+the first before either could be interpreted.
+
+### Outputs and panels
+
+- **Headline cards**: PCI, density p, phrase count, mean rates, active
+  neurons, enabled channel count/names, regime, mean coherence,
+  monoamine tone and b_eff readouts.
+- **Population firing rate** chart: selected-set and whole-network lines,
+  plus one coloured line per enabled input channel (mean Hz per neuron
+  in that channel, same trailing window, per-channel show/hide toggles).
+- **Raster and voltage traces** for the displayed neuron set (driven and
+  perturbed neurons always shown; the rest follow measurable activity
+  against a user-set minimum-rate bar).
+- **Family rates** table, colour-coded by column.
+- **Pair coherence**: per-reciprocal-pair coherence stored with each
+  saved run; the combined panel aggregates selected history runs (exact
+  selection always printed) into the pairs table with Spearman(S, mean
+  coherence rank) and quartile AUC. No shuffled-wiring control exists
+  for that aggregated statistic — it is description, not wiring evidence.
+- **Gain/drive sweep**: grid over gain × drive from the current config
+  (the drive axis sets every enabled channel's drive to the axis value,
+  stated in the UI), each cell showing PCI, density, active count and a
+  rate sparkline.
+- **Run history**: with **Save Config** checked (default), each run is
+  saved to `output/` beside the script with its full config; history
+  entries can be viewed (deterministic re-run, no duplicate save),
+  loaded back into the controls, combined, or deleted. Unchecked runs
+  are session-only.
+
+### 3D active-neuron panel
+
+A collapsible panel under the headline renders hemibrain skeleton
+morphology from `data/raw_coordinates/` (any `*.json.gz` or `*.json`
+name accepted, used as-is, no unpacking; neuron order must match the
+dataset exactly or the panel disables itself rather than colouring the
+wrong neurons). Left-drag rotates, middle/right-drag (or Shift-drag)
+pans, wheel zooms; a background-light slider trades depth cueing against
+far-side visibility. Colour modes: **Activity** (whole-run Hz, fixed
+0 -> 25 Hz scale, silent neurons dark grey, optionally hidden) or
+**Cell type**. Driven neurons can be marked white and perturbed neurons
+magenta. **Play voltage** animates the run as a standard alpha-function
+spike glow (τ = 15 ms) driven by the actual spike times — it is
+labelled in the UI as a display glow, not a real voltage waveform.
+
+### Caveats
+
+- **Parameters are guesses until recordings lock them.** Gain, drive,
+  Δb, per-class Izhikevich parameters and impact factors can between
+  them force almost any PCI; the simulator's job is to state which
+  choices were made, not to hide them. Defaults stay identical and
+  declared; deviations are flagged in saved configs.
+- **Assumed transmitter labels are flagged as assumed** wherever they
+  appear and must never be read as measured.
+- S/P nominate; they do not prove. Silent pairs are untestable by
+  coherence, and coherence is togetherness, not loop resonance.
+- Fluorescence and LFP band power are not firing rates; comparing
+  simulated spike rates to recorded signals requires a declared
+  conversion, not an identity.
+
+### References
+
+Every equation and measure in the dashboard carries a numbered codex
+entry ([1]–[17]) with its status — literature, declared convention, or
+local construction — in the UI, and the consolidated reference list is
+`phase5/codex-references.md`.
 
 ## License
 
