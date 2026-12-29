@@ -503,7 +503,10 @@ PARSER_RULES = [
     ("PFR",    r"^(PFR)(?:_[a-z])?(?:\([^)]*\))?_"),   # PFR_a(PB11a)_L1_.. -> PFR
     ("PFL",    r"^(PFL\d+)(?:\([^)]*\))?_"),          # PFL3(PB12c)_.. -> PFL3
     ("PFN",    r"^(PFN[a-z])(?:\([^)]*\))?_"),         # PFNd(PB04)_.. -> PFNd
-    ("generic", r"^([A-Za-z][A-Za-z0-9]*)_"),           # fallback prefix
+    ("EPG",    r"^(EPGt?)(?:\([^)]*\))?_"),          # EPG(PB08)_L1_1 -> EPG
+    ("ExR",    r"^(ExR\d+)(?:\([^)]*\))?_"),         # ExR7(ring)_R_1 -> ExR7
+    ("ER",     r"^(ER\d+[a-z]?)(?:\([^)]*\))?_"),    # ER3d_.. -> ER3d
+    ("generic", r"^([A-Za-z][A-Za-z0-9]*)(?:\([^)]*\))?_"),  # fallback prefix
 ]
 _PARSER_COMPILED = [(rid, re.compile(rx)) for rid, rx in PARSER_RULES]
 
