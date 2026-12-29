@@ -7,8 +7,9 @@ to any compatible spectral output.
 
 ## Overview
 
-The workflow is four commands run in order (see [Pipeline overview](#pipeline-overview)); the
-motif command itself is a single command with several analysis layers:
+The workflow is four phases chained by one wrapper command, `run_pipeline.py`, driven by a
+single JSON config (see [Pipeline overview](#pipeline-overview)); each phase also remains
+runnable on its own. The motif command itself is a single command with several analysis layers:
 
 1. **Motif extraction** computes each neuron's participation in every retained mode,
    applies per-mode thresholds, and records ordered signed members.
@@ -57,7 +58,108 @@ reads the previous stage's JSON artifact, and each writes into the same
 | 03 | Spectral decomposition | `python -m src.spectral.spectral_decomposition` | `z_matrix.json` | `eigen.json` |
 | 04 | Functional motifs | `python -m src.clustering.functional_motifs` | `eigen.json` | `motifs.json`, `motifs.pathway.graphml` |
 
-**Every stage is required and nothing is chained automatically.** In particular *Phase 02 is
+### Running the pipeline: `run_pipeline.py` + one JSON config
+
+The normal route is the wrapper at the repo root, which chains Phases 01–04 end to end
+from one JSON config so a full rerun is one command and every parameter lives in one place:
+
+```bash
+# Full chain, Phases 01 -> 04
+python run_pipeline.py --config pipeline.instance.json
+
+# Subset only (existing artifacts are discovered the same way, no path editing)
+python run_pipeline.py --config pipeline.instance.json --phases 3,4
+
+# Print the commands that would run, without running them
+python run_pipeline.py --config pipeline.instance.json --dry-run
+```
+
+Phase 01 writes `data/processed/<gv-stem>/parsed_graph.json`; each later phase is handed
+the artifact the previous phase produced in that dataset directory, discovered by glob
+(newest config-hashed file wins). Every run appends to `<dataset dir>/pipeline.log` and
+prints a summary with each phase's command, exit code, duration and artifacts.
+
+**One config per dataset.** `pipeline.instance.json` is the 127-neuron instance example;
+do not overwrite it for a new dataset — copy it to a new file (e.g.
+`pipeline.epg-exr.json`), change `run.input` and `run.name`, and keep the phase parameters
+unless you mean to change them. That keeps every dataset's run reproducible.
+
+Config layout:
+
+| Section | Contents |
+|---|---|
+| `run` | `name`, `input` (list of `.gv` files), `output_root`, `phase04_outdir` |
+| `options` | `verbose`, `on_failure` (`"stop"` \| `"continue"`), `python` |
+| `phase01` … `phase04` | Parameter objects for that phase's command |
+
+A config key is the phase's CLI flag with underscores: `"relative_threshold": 0.5` becomes
+`--relative-threshold 0.5`. `true` becomes the bare flag; `false`/`null` are omitted —
+except Phase 03's BooleanOptional flags, where `false` becomes `--no-elbow` /
+`--no-spectral-gap`. A list becomes the flag followed by each item.
+
+Complete example (the EPG/ExR/hDelta dataset; copy, rename, and edit `run` for a new one):
+
+```json
+{
+  "options": {"on_failure": "stop", "python": null, "verbose": true},
+  "phase01": {"allow_self_loops": true, "strict": false},
+  "phase02": {
+    "allow_self_loops": true, "alpha": 1.0, "config_hash": true, "eps": 0.1,
+    "no_popup": true, "normalize": "none", "plot": true, "save_data": true,
+    "stats": true, "symmetrize": "mean", "zero_policy": "zero-in-zero-out"
+  },
+  "phase03": {
+    "config_hash": true, "elbow": true, "k": "auto", "method": "svd",
+    "no_popup": true, "plot": true, "rank_by": "magnitude", "save_data": true,
+    "sign_convention": "max-abs-positive", "source": "effective",
+    "spectral_gap": true, "stats": true, "variance_threshold": 0.9
+  },
+  "phase04": {
+    "absolute_threshold": 0.05, "affinity": "cosine", "config_hash": true,
+    "family_jaccard": 0.2, "family_polarity": 0.5, "graphml": true,
+    "grouping": "family", "link_min_jaccard": 0.1, "linkage": "average",
+    "max_group_size": 12, "max_members": 40, "merge_threshold": 0.9,
+    "min_members": 3, "n_groups": "auto", "no_intra": true,
+    "participation": "rms", "participation_threshold": 0.1,
+    "pathway_edge_threshold": 0.1, "pathway_hybrid_alpha": 0.3,
+    "pathway_polarity_rule": "sign", "pathway_source": "both",
+    "pathway_top_edges": 5, "pathway_weight": "evr",
+    "pathway_weight_rule": "hybrid", "polarity_min_members": 3,
+    "polarity_split": true, "quantile": 0.8, "relative_threshold": 0.5,
+    "save_data": true, "stats": true, "threshold_method": "relative"
+  },
+  "run": {
+    "input": ["data/raw_dot/EPG_ExR_hDeltaA_hDeltaH_hDeltaI_merged_all.gv"],
+    "name": "EPG-ExR-hDelta (SVD/effective Phase 03)",
+    "output_root": "data/processed",
+    "phase04_outdir": "outdir"
+  }
+}
+```
+
+### Simulator handoff (Phase 05)
+
+Phase 01's `parsed_graph.json` in `data/processed/<gv-stem>/` is what the Phase 5 setup
+dashboard reads:
+
+```bash
+python phase5/phase5_setup_dashboard.py --data-dir data/processed/<gv-stem>
+# then open http://127.0.0.1:8765
+```
+
+A new dataset needs three things beyond the pipeline run before the dashboard is fully
+usable: transmitter labels for any new neuron types (assumed labels stay flagged, never
+presented as measured), morphology coordinates in `data/raw_coordinates/` for the 3D
+active-neuron panel, and input channels re-seeded for the new neuron lists (channels from
+a previous dataset show as DISABLED/missing by design rather than silently driving the
+wrong neurons).
+
+### Manual per-phase commands
+
+Every stage is still a separate command and can be run by hand (see
+[End-to-end (Phases 01 → 04)](#end-to-end-phases-01--04)); the wrapper above is the
+normal route, manual commands are for debugging one phase. Two warnings still apply when
+running phases manually. In particular *Phase 02 is
 not wrapped by Phase 03*: `spectral_decomposition` only *loads* a `z_matrix.json` (via
 `load_z_matrix`) and re-reads it for the `--source`/`--hybrid`/`--delta` options; it never
 builds the matrix. Pointing Phase 03 at a Phase 01 artifact fails with
@@ -717,8 +819,10 @@ matches.
 
 ### End-to-end (Phases 01 → 04)
 
-The complete chain from the raw Graphviz file to the pathway graph. Every stage is a separate
-command; each reads the previous stage's artifact from the same
+The complete chain from the raw Graphviz file to the pathway graph. The normal route is
+`python run_pipeline.py --config <config>.json` (see [Pipeline overview](#pipeline-overview));
+the manual commands below are the same four stages run by hand, each reading the previous
+stage's artifact from the same
 `data/processed/FB4Yaffect_FB45_999prePost_001_all/` directory.
 
 ```bash
