@@ -2079,7 +2079,7 @@ PAGE = r"""<!DOCTYPE html>
       rgb(38,130,142),rgb(53,183,121),rgb(180,222,44),
       rgb(253,231,37))}
 </style></head><body>
-<h1 id="top">Phase 5 simulation setup — 417-neuron prepost3 network</h1>
+<h1 id="top">Phase 5 simulation setup</h1>
 <p class="note" id="meta-line">loading network…</p>
 <div class="cols">
 <div class="panel side">
@@ -5123,6 +5123,8 @@ async function init(){
     $("run-btn").disabled = true; return;
   }
   META = data;
+  document.querySelector("h1").textContent =
+    "Phase 5 simulation setup — " + META.names.length + "-neuron network";
   $("meta-line").textContent = META.names.length + " neurons, " +
     META.n_edges + " directed edges, " + META.n_ach + " ACh readout; data: " +
     META.data_files.join(" + ") +
@@ -5249,14 +5251,20 @@ STATE = {"net": None, "error": None, "data_files": [],
 def load_state():
     pg_path, pg_tried = find_data_file("parsed_graph.json",
                                        "PHASE5_PARSED_GRAPH")
-    tx_path, tx_tried = find_data_file("transmitters_417.json",
+    # Dataset-local transmitters.json wins (818 EPG-ExR, 2026-12-29);
+    # transmitters_417.json is the legacy fallback for the 417 set.
+    tx_path, tx_tried = find_data_file("transmitters.json",
                                        "PHASE5_TRANSMITTERS")
+    if tx_path is None:
+        tx_path, tx_tried2 = find_data_file("transmitters_417.json",
+                                            "PHASE5_TRANSMITTERS")
+        tx_tried += tx_tried2
     missing = []
     if pg_path is None:
         missing.append("Missing data file: parsed_graph.json\nLooked in:\n  "
                        + "\n  ".join(pg_tried))
     if tx_path is None:
-        missing.append("Missing data file: transmitters_417.json\nLooked in:\n  "
+        missing.append("Missing data file: transmitters.json (or transmitters_417.json)\nLooked in:\n  "
                        + "\n  ".join(tx_tried))
     if missing:
         STATE["error"] = ("\n\n".join(missing) +
