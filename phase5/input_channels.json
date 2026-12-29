@@ -1,42 +1,6 @@
 {
  "channels": [
   {
-   "name": "hDeltaH bump",
-   "neurons": [
-    "hDeltaH_01_C1_1",
-    "hDeltaH_03_C2_1",
-    "hDeltaH_04_C3_1",
-    "hDeltaH_07_C4_1",
-    "hDeltaH_08_C5_1",
-    "hDeltaH_11_C6_1",
-    "hDeltaH_12_C7_1",
-    "hDeltaH_14_C8_1"
-   ],
-   "profile": "bump",
-   "coordinate": {
-    "type": "linear",
-    "positions": {
-     "hDeltaH_01_C1_1": 1.0,
-     "hDeltaH_03_C2_1": 2.0,
-     "hDeltaH_04_C3_1": 3.0,
-     "hDeltaH_07_C4_1": 4.0,
-     "hDeltaH_08_C5_1": 5.0,
-     "hDeltaH_11_C6_1": 6.0,
-     "hDeltaH_12_C7_1": 7.0,
-     "hDeltaH_14_C8_1": 8.0
-    },
-    "range": [
-     1.0,
-     8.0
-    ],
-    "unit": "columns",
-    "positions_source": "declared"
-   },
-   "generated_by": "seed (parser rule hDelta)",
-   "added": "2026-12-14",
-   "note": "seeded channel; explicit list resolved from the 417-neuron prepost3 dataset"
-  },
-  {
    "name": "hDeltaH flat",
    "neurons": [
     "hDeltaH_01_C1_1",
@@ -49,34 +13,11 @@
     "hDeltaH_14_C8_1"
    ],
    "profile": "flat",
-   "coordinate": {
-    "type": "none",
-    "positions": {},
-    "range": null,
-    "unit": null,
-    "positions_source": "declared"
-   },
-   "generated_by": "seed (parser rule hDelta)",
-   "added": "2026-12-14",
-   "note": "seeded channel; explicit list resolved from the 417-neuron prepost3 dataset"
-  },
-  {
-   "name": "hDeltaA flat",
-   "neurons": [
-    "hDeltaA_01_C1_1",
-    "hDeltaA_02_C2_1",
-    "hDeltaA_03_C3_1",
-    "hDeltaA_04_C4_1",
-    "hDeltaA_05_C5_1",
-    "hDeltaA_07_C6_1",
-    "hDeltaA_08_C7_1",
-    "hDeltaA_10_C8_1",
-    "hDeltaA_11_C9_1",
-    "hDeltaA_12_C10_1",
-    "hDeltaA_13_C11_1",
-    "hDeltaA_14_C12_1"
-   ],
-   "profile": "flat",
+   "enabled": false,
+   "drive": 10.0,
+   "bump_centre": 4.5,
+   "bump_sigma": 1.5,
+   "two_patch": "off",
    "coordinate": {
     "type": "none",
     "positions": {},
@@ -111,6 +52,11 @@
     "hDeltaI_14_C12_1"
    ],
    "profile": "flat",
+   "enabled": false,
+   "drive": 10.0,
+   "bump_centre": 4.5,
+   "bump_sigma": 1.5,
+   "two_patch": "off",
    "coordinate": {
     "type": "none",
     "positions": {},
@@ -172,6 +118,11 @@
     "PFR_b(PB11b)_R7_C2_1"
    ],
    "profile": "flat",
+   "enabled": false,
+   "drive": 10.0,
+   "bump_centre": 4.5,
+   "bump_sigma": 1.5,
+   "two_patch": "off",
    "coordinate": {
     "type": "none",
     "positions": {},
@@ -184,6 +135,129 @@
    "note": "seeded channel; explicit list resolved from the 417-neuron prepost3 dataset"
   },
   {
+   "name": "FB4M bump",
+   "neurons": [
+    "FB4M(PPM3-FB3/4-NO-DAN)_L_1",
+    "FB4M(PPM3-FB3/4-NO-DAN)_L_2",
+    "FB4M(PPM3-FB3/4-NO-DAN)_R_1",
+    "FB4M(PPM3-FB3/4-NO-DAN)_R_2"
+   ],
+   "profile": "bump",
+   "enabled": false,
+   "drive": 10.0,
+   "bump_centre": 4.5,
+   "bump_sigma": 1.5,
+   "two_patch": "off",
+   "coordinate": {
+    "type": "linear",
+    "positions": {
+     "FB4M(PPM3-FB3/4-NO-DAN)_L_1": 1.0,
+     "FB4M(PPM3-FB3/4-NO-DAN)_L_2": 2.0,
+     "FB4M(PPM3-FB3/4-NO-DAN)_R_1": 3.0,
+     "FB4M(PPM3-FB3/4-NO-DAN)_R_2": 4.0
+    },
+    "range": [
+     1.0,
+     4.0
+    ],
+    "unit": "columns",
+    "positions_source": "list-order-assumed"
+   },
+   "generated_by": "parser rule FB (family FB4M)",
+   "added": "2026-12-14",
+   "note": "added from dataset browser"
+  },
+  {
+   "name": "hDeltaH bump",
+   "neurons": [
+    "hDeltaH_01_C1_1",
+    "hDeltaH_03_C2_1",
+    "hDeltaH_04_C3_1",
+    "hDeltaH_07_C4_1",
+    "hDeltaH_08_C5_1",
+    "hDeltaH_11_C6_1",
+    "hDeltaH_12_C7_1",
+    "hDeltaH_14_C8_1"
+   ],
+   "profile": "bump",
+   "enabled": true,
+   "drive": 10.0,
+   "bump_centre": 4.5,
+   "bump_sigma": 1.5,
+   "two_patch": "off",
+   "coordinate": {
+    "type": "linear",
+    "positions": {
+     "hDeltaH_01_C1_1": 1.0,
+     "hDeltaH_03_C2_1": 2.0,
+     "hDeltaH_04_C3_1": 3.0,
+     "hDeltaH_07_C4_1": 4.0,
+     "hDeltaH_08_C5_1": 5.0,
+     "hDeltaH_11_C6_1": 6.0,
+     "hDeltaH_12_C7_1": 7.0,
+     "hDeltaH_14_C8_1": 8.0
+    },
+    "range": [
+     1.0,
+     8.0
+    ],
+    "unit": "columns",
+    "positions_source": "declared"
+   },
+   "generated_by": "parser rule hDelta (family hDeltaH)",
+   "added": "2026-12-15",
+   "note": "added from dataset browser"
+  },
+  {
+   "name": "hDeltaA bump",
+   "neurons": [
+    "hDeltaA_01_C1_1",
+    "hDeltaA_02_C2_1",
+    "hDeltaA_03_C3_1",
+    "hDeltaA_04_C4_1",
+    "hDeltaA_05_C5_1",
+    "hDeltaA_07_C6_1",
+    "hDeltaA_08_C7_1",
+    "hDeltaA_10_C8_1",
+    "hDeltaA_11_C9_1",
+    "hDeltaA_12_C10_1",
+    "hDeltaA_13_C11_1",
+    "hDeltaA_14_C12_1"
+   ],
+   "profile": "bump",
+   "enabled": false,
+   "drive": 10.0,
+   "bump_centre": 4.5,
+   "bump_sigma": 1.5,
+   "two_patch": "off",
+   "coordinate": {
+    "type": "linear",
+    "positions": {
+     "hDeltaA_01_C1_1": 1.0,
+     "hDeltaA_02_C2_1": 2.0,
+     "hDeltaA_03_C3_1": 3.0,
+     "hDeltaA_04_C4_1": 4.0,
+     "hDeltaA_05_C5_1": 5.0,
+     "hDeltaA_07_C6_1": 6.0,
+     "hDeltaA_08_C7_1": 7.0,
+     "hDeltaA_10_C8_1": 8.0,
+     "hDeltaA_11_C9_1": 9.0,
+     "hDeltaA_12_C10_1": 10.0,
+     "hDeltaA_13_C11_1": 11.0,
+     "hDeltaA_14_C12_1": 12.0
+    },
+    "range": [
+     1.0,
+     12.0
+    ],
+    "unit": "columns",
+    "positions_source": "parser-guess"
+   },
+   "generated_by": "parser rule hDelta (family hDeltaA)",
+   "added": "2026-12-15",
+   "note": "added from dataset browser"
+  },
+  {
    "name": "FB4Y flat",
    "neurons": [
     "FB4Y(EB/NO1)_L_1",
@@ -192,6 +266,11 @@
     "FB4Y(EB/NO1)_R_2"
    ],
    "profile": "flat",
+   "enabled": false,
+   "drive": 10.0,
+   "bump_centre": 4.5,
+   "bump_sigma": 1.5,
+   "two_patch": "off",
    "coordinate": {
     "type": "none",
     "positions": {},
@@ -200,7 +279,56 @@
     "positions_source": "declared"
    },
    "generated_by": "seed (parser rule FB)",
-   "added": "2026-12-14",
+   "added": "2026-12-19",
+   "note": "seeded channel; explicit list resolved from the 417-neuron prepost3 dataset"
+  },
+  {
+   "name": "hDeltaA flat",
+   "neurons": [
+    "hDeltaA_01_C1_1",
+    "hDeltaA_02_C2_1",
+    "hDeltaA_03_C3_1",
+    "hDeltaA_04_C4_1",
+    "hDeltaA_05_C5_1",
+    "hDeltaA_07_C6_1",
+    "hDeltaA_08_C7_1",
+    "hDeltaA_10_C8_1",
+    "hDeltaA_11_C9_1",
+    "hDeltaA_12_C10_1",
+    "hDeltaA_13_C11_1",
+    "hDeltaA_14_C12_1"
+   ],
+   "profile": "bump",
+   "enabled": true,
+   "drive": 10.0,
+   "bump_centre": 4.5,
+   "bump_sigma": 1.5,
+   "two_patch": "off",
+   "coordinate": {
+    "type": "linear",
+    "positions": {
+     "hDeltaA_01_C1_1": 1.0,
+     "hDeltaA_02_C2_1": 2.0,
+     "hDeltaA_03_C3_1": 3.0,
+     "hDeltaA_04_C4_1": 4.0,
+     "hDeltaA_05_C5_1": 5.0,
+     "hDeltaA_07_C6_1": 6.0,
+     "hDeltaA_08_C7_1": 7.0,
+     "hDeltaA_10_C8_1": 8.0,
+     "hDeltaA_11_C9_1": 9.0,
+     "hDeltaA_12_C10_1": 10.0,
+     "hDeltaA_13_C11_1": 11.0,
+     "hDeltaA_14_C12_1": 12.0
+    },
+    "range": [
+     1.0,
+     12.0
+    ],
+    "unit": "columns",
+    "positions_source": "parser-guess"
+   },
+   "generated_by": "seed (parser rule hDelta)",
+   "added": "2026-12-19",
    "note": "seeded channel; explicit list resolved from the 417-neuron prepost3 dataset"
   }
  ]
