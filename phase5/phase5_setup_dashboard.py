@@ -498,15 +498,13 @@ def family_of(name):
 # never silently mis-grouped). Each rule: (rule_id, regex with one
 # capture group = family name).
 PARSER_RULES = [
-    ("hDelta", r"^(hDelta[A-Z])_"),                    # hDeltaH_07_C4_1
-    ("FB",     r"^(FB\d+[A-Z]+)(?:\([^)]*\))?_"),     # FB4Y(EB/NO1)_L_1 -> FB4Y
-    ("PFR",    r"^(PFR)(?:_[a-z])?(?:\([^)]*\))?_"),   # PFR_a(PB11a)_L1_.. -> PFR
-    ("PFL",    r"^(PFL\d+)(?:\([^)]*\))?_"),          # PFL3(PB12c)_.. -> PFL3
-    ("PFN",    r"^(PFN[a-z])(?:\([^)]*\))?_"),         # PFNd(PB04)_.. -> PFNd
-    ("EPG",    r"^(EPGt?)(?:\([^)]*\))?_"),          # EPG(PB08)_L1_1 -> EPG
-    ("ExR",    r"^(ExR\d+)(?:\([^)]*\))?_"),         # ExR7(ring)_R_1 -> ExR7
-    ("ER",     r"^(ER\d+[a-z]?)(?:\([^)]*\))?_"),    # ER3d_.. -> ER3d
-    ("generic", r"^([A-Za-z][A-Za-z0-9]*)(?:\([^)]*\))?_"),  # fallback prefix
+    # One generic rule (Saul, 2026-12-29): FlyBrainLab names are
+    # Family(optional-tag)_instance, so family = everything before
+    # the first "(" or "_". Verified identical grouping to the old
+    # per-family rules on the 417 (57 families) and 818 (86 families)
+    # datasets, 0 unparsed. New families need no new rule; a name
+    # that breaks the convention lands visibly in "unparsed".
+    ("generic", r"^([^_(]+)(?:\([^)]*\))?_"),
 ]
 _PARSER_COMPILED = [(rid, re.compile(rx)) for rid, rx in PARSER_RULES]
 
